@@ -1,0 +1,19 @@
+{
+  "source": "UCI Machine Learning Repository - Student Performance (P. Cortez & A. Silva, 2008), licence CC BY 4.0",
+  "url": "https://archive.ics.uci.edu/dataset/320/student+performance",
+  "file": "student-por.csv",
+  "separator": ";",
+  "columns": {
+    "school": "ecole",
+    "sex": "sexe",
+    "age": "age",
+    "address": "milieu",
+    "studytime": "temps_etude",
+    "failures": "echecs",
+    "higher": "vise_etudes_sup",
+    "absences": "absences",
+    "G1": "note_t1",
+    "G2": "note_t2",
+    "G3": "note_finale"
+  }
+}
