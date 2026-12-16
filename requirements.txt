@@ -1,0 +1,2 @@
+# Aucune dépendance externe : le système et les projets générés utilisent
+# uniquement la bibliothèque standard de Python 3.10+.

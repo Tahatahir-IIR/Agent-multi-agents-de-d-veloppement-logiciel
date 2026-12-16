@@ -1,0 +1,468 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\IfFileExists{french.ldf}{\usepackage[french]{babel}}{\usepackage[english]{babel}}
+\usepackage[a4paper,margin=2cm,top=2.4cm,bottom=2.2cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{amssymb}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{needspace}
+\newcolumntype{L}[1]{>{\bfseries\raggedright\arraybackslash}p{#1}}
+\usepackage{tikz}
+\usetikzlibrary{babel,arrows.meta,positioning,fit,backgrounds,calc}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+
+\definecolor{navy}{HTML}{1F3864}
+\definecolor{lightnavy}{HTML}{E8EDF6}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.25}
+
+% ---------- En-tete et pied de page ----------
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{navy}{Questionnaire de fin de module}}
+\rhead{\small\textcolor{navy}{Développement et déploiement d'applications intelligentes}}
+\cfoot{\small Page \thepage\ sur \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---------- Titres de section ----------
+\newcommand{\partie}[2]{%
+  \Needspace{9cm}
+  \vspace{8pt}
+  \begin{tcolorbox}[colback=navy,colframe=navy,coltext=white,arc=2pt,boxrule=0pt,
+      left=6pt,right=6pt,top=3pt,bottom=3pt,before skip=6pt,after skip=6pt]
+    \textbf{\large Partie #1 : #2}
+  \end{tcolorbox}%
+}
+
+% ---------- Zone de reponse : titre, consigne, hauteur (conservée pour compatibilité), contenu ----------
+% \zone{Titre}{Consigne}{Hauteur}{Contenu}
+\newcommand{\zone}[4]{%
+  \begin{tcolorbox}[enhanced,breakable,colback=white,colframe=navy!70,boxrule=0.6pt,arc=2pt,
+      title={\textbf{#1}\hfill{\footnotesize\itshape #2}},
+      fonttitle=\small,coltitle=navy,colbacktitle=lightnavy,
+      valign=top,before skip=4pt,after skip=8pt,left=6pt,right=6pt,top=5pt,bottom=5pt]
+    #4
+  \end{tcolorbox}\par
+}
+
+% ---------- Zone non-breakable pour figure / schema ----------
+\newcommand{\zonefig}[3]{%
+  \begin{tcolorbox}[enhanced,colback=white,colframe=navy!70,boxrule=0.6pt,arc=2pt,
+      title={\textbf{#1}\hfill{\footnotesize\itshape #2}},
+      fonttitle=\small,coltitle=navy,colbacktitle=lightnavy,
+      valign=top,before skip=4pt,after skip=8pt,left=4pt,right=4pt,top=6pt,bottom=6pt]
+    #3
+  \end{tcolorbox}\par
+}
+
+% ---------- Champ sur une ligne ----------
+\newcommand{\champ}[2]{\noindent\textbf{#1 :}~#2\par\vspace{2pt}}
+
+% ---------- Cases a cocher ----------
+\newcommand{\case}{$\square$\,}
+\newcommand{\casecochee}{$\boxtimes$\,}
+
+\begin{document}
+
+% =====================================================
+%                    PAGE DE TITRE
+% =====================================================
+\begin{center}
+  {\Large\bfseries\color{navy} Questionnaire de fin de module}\\[4pt]
+  {\large Développement et déploiement d'applications intelligentes}\\[2pt]
+  {\normalsize Projet de fin de module}
+\end{center}
+
+\vspace{2pt}
+\begin{tcolorbox}[colback=lightnavy,colframe=navy!50,boxrule=0.4pt,arc=2pt,left=6pt,right=6pt]
+\textbf{Consignes de remplissage}
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item Un seul questionnaire par groupe, à remettre avant votre créneau de présentation (15 minutes).
+  \item Répondez de façon précise et concise. Les informations doivent être cohérentes avec votre dépôt GitHub, votre rapport et votre présentation.
+  \item Pour les parties «~recopier~», reprenez le texte tel qu'il figure dans votre rapport, sans le reformuler.
+  \item Tous les liens doivent être \textbf{publics} (accès «~Toute personne disposant du lien~») et testés en navigation privée avant la remise.
+\end{itemize}
+\end{tcolorbox}
+
+\partie{0}{Identification du projet}
+
+\champ{Titre du projet}{Agent multi-agents de développement logiciel}
+\champ{Nom du groupe}{Binôme Tahir -- Khaldoun}
+\champ{Membre 1 (nom, prénom, matricule)}{Tahir, Taha (\texttt{Tahatahir-IIR})}
+\champ{Membre 2 (nom, prénom, matricule)}{Khaldoun, Soufiane (\texttt{Soufiane205})}
+\champ{Membre 3 (nom, prénom, matricule)}{--- (projet réalisé en binôme)}
+\champ{Membre 4 (nom, prénom, matricule)}{--- (projet réalisé en binôme)}
+\champ{Encadrant(e)}{A. Larhlimi}
+\champ{Date de remise}{\dotfill}
+\champ{Créneau de présentation (date et heure)}{\dotfill}
+
+\vspace{4pt}
+\textbf{Domaine d'application} (cocher) :\quad
+\case Vision par ordinateur \quad
+\casecochee Traitement du langage naturel \quad
+\casecochee Données tabulaires \quad
+\case Séries temporelles \quad
+\case Audio / parole \quad
+\casecochee IA générative / agents \quad
+\case Autre : ---
+
+% =====================================================
+\partie{1}{Cahier des charges}
+
+\textit{Recopiez le cahier des charges tel que défini au début du projet. Indiquez ensuite les écarts éventuels.}
+
+\zone{1.1 Cahier des charges (à recopier)}{objectifs, fonctionnalités attendues, contraintes, livrables}{9.5cm}{%
+\textbf{Objectifs :} Concevoir et implémenter un système multi-agents orchestré capable de transformer une simple requête en langage naturel (ex. \textit{« Créer une API de gestion des étudiants »}) en une application logicielle complète, testée, auditée, documentée et prête au déploiement.
+
+\textbf{Fonctionnalités attendues :}
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item Analyse automatique des besoins (entité métier, champs typés et bornés, user stories, exigences non fonctionnelles) exploitant un dataset tabulaire réel lorsqu'il est disponible.
+  \item Conception d'une architecture REST en couches et génération incrémentale d'un MVP CRUD persistant (SQLite).
+  \item Génération et exécution automatisées des tests unitaires et d'intégration, couplées à un audit statique de sécurité (OWASP).
+  \item Boucle de correction (\textit{REWORK}) pilotée par un orchestrateur central s'appuyant sur une mémoire partagée (\textit{blackboard}) et un protocole de messages typés (\texttt{TASK}, \texttt{RESULT}, \texttt{REWORK}).
+  \item Préparation automatisée du déploiement (conteneurisation Docker, orchestration Compose, pipeline CI) et calcul d'un score de qualité sur 100 avec rapport HTML autonome.
+\end{itemize}
+
+\textbf{Contraintes :} Exécution 100 \% locale en Python 3.10+ en bibliothèque standard uniquement (aucune dépendance externe requise), reproductibilité et séparation stricte des responsabilités entre agents.
+
+\textbf{Livrables :} Code source du système multi-agents (\texttt{main.py}, \texttt{multiagent/}), jeu de données (\texttt{data/}), projet généré (\texttt{output/<demande>/app.py}, tests, fichiers Docker/CI, \texttt{memory.json}, \texttt{rapport.html}) et dépôt GitHub documenté.
+}
+
+\zone{1.2 Écarts avec la version finale}{fonctionnalités ajoutées, modifiées ou abandonnées, et pourquoi}{4cm}{%
+Par rapport à la version initiale du projet, les évolutions suivantes ont été intégrées afin d'enrichir la composante IA/ML et l'efficacité d'exécution :
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item \textbf{Ajout du 7\textsuperscript{e} agent \texttt{DataScientist} (\texttt{multiagent/models.py}) :} entraînement automatique de \texttt{TabularMLModel} (Régression Ridge + Régression Logistique L2 + validation croisée 5-fold) sur le dataset tabulaire, sérialisé dans \texttt{model.json} et exposé via \texttt{POST /<ressource>/predict} et \texttt{GET /<ressource>/model}.
+  \item \textbf{Ajout du classificateur NLP local \texttt{SmallTextClassifier} :} modèle TF-IDF + Naive Bayes multinomial intégré dans l'\texttt{Analyste} (reconnaissance de demandes libres sur 5 domaines) et le \texttt{Développeur} (interprétation des retours d'échec vers les capacités \texttt{validation} et \texttt{body\_limit}).
+  \item \textbf{Parallélisation de \texttt{(Testeur, Sécurité)} :} exécution simultanée via \texttt{ThreadPoolExecutor} sur une \texttt{SharedMemory} protégée par \texttt{RLock}, réduisant les cycles de \textit{REWORK} de 2 (mode \texttt{--sequential}) à 1 et portant le score qualité de 96/100 à 98/100.
+  \item \textbf{Génération automatique de sites web responsives (\texttt{multiagent/website.py}, \texttt{multiagent/site\_templates.py}) :} 6 variantes adaptées au domaine (Espace scolarité, Boutique avec panier et \texttt{/commandes} protégé par \texttt{ADMIN\_TOKEN}, Catalogue, Tableau Kanban, Annuaire, Liste), page d'administration (\texttt{/admin}), données de démonstration (\texttt{seed.json}), sans script en ligne et avec politique CSP stricte (\texttt{default-src 'self'}).
+  \item \textbf{Studio web local (\texttt{studio.py}, \texttt{web/index.html}) :} interface navigateur sur \texttt{http://127.0.0.1:8765} permettant de saisir une demande, suivre les 7 agents en direct, ouvrir les rapports et lancer les sites générés sur un port libre.
+  \item \textbf{Ajout de la suite de tests \texttt{tests/test\_multiagent.py} :} 6 tests unitaires et d'intégration couvrant les modèles ML/NLP, les sites web générés, les commandes et le pipeline complet.
+  \item \textbf{Fonctionnalités reportées :} le connecteur optionnel vers un LLM externe, la génération d'outils CLI et la gestion multi-entités (comptes clients, paiement, authentification API) sont conservés en perspectives d'évolution afin de garantir un fonctionnement autonome sans clé API.
+\end{itemize}
+}
+
+% =====================================================
+\partie{2}{Problématique}
+
+\zone{2.1 Problématique (à recopier)}{formulée sous forme de question}{4.2cm}{%
+Comment concevoir un système multi-agents léger, déterministe et exécutable sans dépendance externe, capable d'automatiser de bout en bout le cycle de développement d'une application intelligente (analyse NLP des besoins, entraînement et évaluation d'un modèle ML tabulaire sans fuite de données, génération d'une API REST sécurisée, vérification parallèle avec retours consolidés et empaquetage Docker/CI) tout en garantissant la traçabilité et une qualité logicielle mesurable ?
+}
+
+\zone{2.2 Justification et intérêt}{à qui s'adresse la solution ? quel problème concret résout-elle ?}{4.5cm}{%
+\textbf{Public cible :} Équipes de développement souhaitant prototyper rapidement des microservices orientés données, étudiants et enseignants en génie logiciel et science des données, ainsi que PME recherchant des outils d'automatisation souverains sans coût d'API cloud.
+
+\textbf{Problème concret résolu :} La création d'une API métier intégrant un modèle prédictif exige habituellement de nombreuses étapes manuelles répétitives et sources d'erreurs (définition du schéma, validation des entrées, prévention des injections SQL et attaques DoS, séparation entraînement/test sans fuite de données, écriture des tests et configuration Docker/CI). Notre architecture résout ce problème en spécialisant 7 agents autonomes qui vérifient et corrigent mutuellement leurs livrables via un protocole formel avant le déploiement.
+}
+
+% =====================================================
+\partie{3}{Schéma synoptique}
+
+\textit{Insérez le schéma synoptique global de votre solution (dessin à la main, image insérée ou figure \LaTeX/TikZ). Il doit faire apparaître le trajet de la donnée, de la source jusqu'à l'utilisateur final.}
+
+\zonefig{3.1 Schéma synoptique}{blocs, flèches orientées et nom des technologies}{
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.65cm and 0.55cm,
+    box/.style={draw=navy, rounded corners=3pt, fill=white, align=center, font=\scriptsize, inner sep=4pt, minimum height=1.15cm, line width=0.7pt},
+    src/.style={draw=navy!80, rounded corners=3pt, fill=lightnavy, align=center, font=\scriptsize, inner sep=4pt, minimum height=1.0cm, line width=0.7pt},
+    parbox/.style={draw=navy, dashed, rounded corners=4pt, fill=lightnavy!45, inner sep=6pt, line width=0.7pt},
+    bus/.style={draw=navy, rounded corners=3pt, fill=navy, text=white, align=center, font=\scriptsize\bfseries, inner sep=5pt, minimum width=15.5cm},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, color=navy},
+    rework/.style={-{Stealth[length=2.2mm]}, thick, color=red!75!black, dashed},
+    memlink/.style={{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]}, dotted, thick, color=navy!60}
+]
+
+% Entrees
+\node[src] (req) {\textbf{Demande CLI / Studio}\\Langage naturel\\(\texttt{main.py} / \texttt{studio.py})};
+\node[src, below=0.45cm of req] (data) {\textbf{Dataset UCI}\\649 lignes (\texttt{student-por.csv}\\+ \texttt{etudiants.json})};
+
+% Pipeline principal
+\node[box, right=0.65cm of req, yshift=-0.45cm] (analyst) {\textbf{[1] Analyste}\\NLP TF-IDF/NB\\+ inférence schéma};
+\node[box, right=of analyst] (ds) {\textbf{[2] DataScientist}\\Z-score / One-Hot\\Ridge + Logistique L2\\CV 5-fold $\rightarrow$ \texttt{model.json}};
+\node[box, right=of ds] (arch) {\textbf{[3] Architecte}\\5 couches\\9 endpoints (site + REST + ML)};
+\node[box, right=of arch] (dev) {\textbf{[4] Développeur}\\\texttt{app.py} + \texttt{site/} + \texttt{seed.json}\\+ NLP retours (SQLite + ML + CSP)};
+
+% Verification parallele
+\node[box, right=0.85cm of dev, yshift=0.68cm] (test) {\textbf{Testeur}\\17 tests \texttt{unittest}\\(CRUD + 649 lignes + ML + site)};
+\node[box, right=0.85cm of dev, yshift=-0.68cm] (sec) {\textbf{Sécurité}\\13 contrôles statiques\\OWASP + XSS/CSP + \texttt{model.json}};
+\node[parbox, fit=(test)(sec), label={[font=\scriptsize\bfseries, text=navy]above:\textbf{[5] Vérification parallèle} (\texttt{ThreadPoolExecutor})}] (verif) {};
+
+% DevOps et Sortie utilisateur
+\node[box, right=0.75cm of verif] (devops) {\textbf{[6] DevOps}\\\texttt{Dockerfile} non-root\\(\texttt{site/}, \texttt{seed.json}, \texttt{model.json})\\\texttt{docker-compose.yml} \& CI};
+\node[src, below=0.7cm of devops] (user) {\textbf{Utilisateur final}\\Site web + API JSON + ML\\\texttt{rapport.html} (98/100)};
+
+% Bus Orchestrateur & Memoire partagee
+\node[bus, below=2.35cm of $(analyst)!0.5!(dev)$] (orch) {Orchestrateur \& Mémoire partagée thread-safe (\texttt{SharedMemory} + \texttt{RLock} $\rightarrow$ \texttt{memory.json}) — Messages \texttt{TASK / RESULT / REWORK} \& Score /100};
+
+% Fleches de flux de donnees
+\draw[arr] (req.east) -- (analyst.west);
+\draw[arr] (data.east) -- (analyst.west);
+\draw[arr] (analyst) -- (ds);
+\draw[arr] (ds) -- (arch);
+\draw[arr] (arch) -- (dev);
+\draw[arr] (dev.east) -- (verif.west);
+\draw[arr] (verif.east) -- (devops.west);
+\draw[arr] (devops.south) -- node[right, font=\tiny, text=navy]{Livrable} (user.north);
+
+% Boucle REWORK
+\draw[rework] (verif.north) -- ++(0,0.45) -| node[pos=0.25, above, font=\scriptsize\bfseries, text=red!75!black]{REWORK consolidé (1 cycle : \texttt{validation} + \texttt{body\_limit})} (dev.north);
+
+% Liens memoire partagee
+\draw[memlink] (analyst.south) -- (analyst.south |- orch.north);
+\draw[memlink] (ds.south) -- (ds.south |- orch.north);
+\draw[memlink] (arch.south) -- (arch.south |- orch.north);
+\draw[memlink] (dev.south) -- (dev.south |- orch.north);
+\draw[memlink] (sec.south) |- (orch.east);
+
+\end{tikzpicture}
+}
+}
+
+\textbf{3.2 Contenu du schéma} (cocher ce qui est représenté) :\\
+\casecochee Source(s) de données \quad
+\casecochee Prétraitement / nettoyage \quad
+\casecochee Entraînement du modèle \quad
+\casecochee Évaluation \quad
+\casecochee Modèle déployé \quad
+\casecochee API / back-end \quad
+\casecochee Interface utilisateur \quad
+\casecochee Environnement de déploiement (conteneur, cloud, etc.)
+
+\vspace{6pt}
+\textbf{3.3 Légende des blocs}
+
+\begin{tabularx}{\linewidth}{|>{\centering\arraybackslash}p{0.9cm}|X|X|X|}
+\hline
+\rowcolor{lightnavy}
+\textbf{N°} & \textbf{Nom du bloc} & \textbf{Rôle} & \textbf{Technologie / outil} \\ \hline
+1 & Analyste & Détecte le domaine métier sur la requête, charge le dataset, infère les champs, types, bornes et user stories. & Python (\texttt{SmallTextClassifier} TF-IDF + Naive Bayes, \texttt{csv}, \texttt{re}) \\[4pt] \hline
+2 & DataScientist & Prétraite les données, entraîne et évalue (hold-out 80/20 + CV 5-fold) les modèles ML, exporte les poids. & Python pur (\texttt{TabularMLModel} : Ridge + Logistique L2, \texttt{model.json}) \\[4pt] \hline
+3 & Architecte & Conçoit l'architecture en 5 couches, le type de site web adapté au domaine, les 9 endpoints (pages \texttt{/} et \texttt{/admin}, CRUD, \texttt{/predict}, \texttt{/model}, \texttt{/commandes} pour boutique) et la liste des fichiers. & Patron REST en couches, \texttt{website.py}, spécification \texttt{SharedMemory} \\[4pt] \hline
+4 & Développeur & Génère \texttt{app.py} incrémentalement (MVP puis enrichissement guidé par NLP), le site statique (\texttt{site/}) sans script en ligne (CSP \texttt{default-src 'self'}) et \texttt{seed.json}. & Python (\texttt{http.server}, \texttt{sqlite3}, \texttt{SmallTextClassifier}), \texttt{templates.py}, \texttt{site\_templates.py} \\[4pt] \hline
+5 & Vérification parallèle & Exécute en parallèle les 17 tests fonctionnels/ML/site et les 13 contrôles de sécurité ; consolide les échecs en un \textit{REWORK}. & \texttt{ThreadPoolExecutor}, \texttt{unittest}, \texttt{urllib}, analyse statique OWASP / XSS / CSP / \texttt{ADMIN\_TOKEN} \\[4pt] \hline
+6 & DevOps \& Livrable & Produit la conteneurisation sécurisée (incluant \texttt{site/}, \texttt{seed.json}, \texttt{model.json}), le pipeline CI, \texttt{rapport.html} et le pilotage via le studio web. & Docker (non-root, healthcheck), Docker Compose, GitHub Actions, \texttt{studio.py}, HTML5/CSS3/JS \\[4pt] \hline
+\end{tabularx}
+
+% =====================================================
+\partie{4}{Description du jeu de données (dataset)}
+
+\begin{tabularx}{\linewidth}{|L{5.2cm}|X|}
+\hline
+Nom du dataset & UCI Student Performance (\texttt{student-por.csv}, cours de portugais) \\[4pt] \hline
+Source (URL ou producteur) & UCI Machine Learning Repository — P. Cortez \& A. Silva (2008), \url{https://archive.ics.uci.edu/dataset/320/student+performance} \\[4pt] \hline
+Licence et droits d'usage & Licence publique CC BY 4.0 (Creative Commons Attribution 4.0 International) \\[4pt] \hline
+Type de données & Données tabulaires structurées (CSV séparateur \texttt{;}) mêlant variables numériques entières et catégorielles binaires/nominales \\[4pt] \hline
+Nombre d'échantillons & 649 étudiants (650 lignes avec en-tête) \\[4pt] \hline
+Nombre de variables (features) & 33 colonnes brutes (32 attributs + cible \texttt{G3}), dont 11 colonnes retenues via \texttt{data/etudiants.json} : 10 variables explicatives (\texttt{ecole}, \texttt{sexe}, \texttt{age}, \texttt{milieu}, \texttt{temps\_etude}, \texttt{echecs}, \texttt{vise\_etudes\_sup}, \texttt{absences}, \texttt{note\_t1}, \texttt{note\_t2}) et 1 cible (\texttt{note\_finale}). L'API REST y ajoute 3 champs d'identité (\texttt{nom}, \texttt{prenom}, \texttt{email}) non utilisés par le ML. \\[4pt] \hline
+Variable cible et classes & \textbf{Régression :} \texttt{note\_finale} (\texttt{G3}, entier sur 20, observé $0..19$, moyenne $11{,}91$). \textbf{Classification binaire dérivée :} \texttt{reussite} (seuil $\ge 10/20$ : 549 admis soit 84,6 \% vs 100 ajournés soit 15,4 \%). \textbf{Mention :} Ajourné, Passable, Assez bien, Bien, Très bien. \\[4pt] \hline
+Répartition entraînement / validation / test & Hold-out 80 \% / 20 \% (519 entraînement / 130 test, \texttt{seed=42}) + validation croisée 5-fold (encodeur ajusté dans chaque pli), puis ré-entraînement final sur 100 \% des 649 lignes pour \texttt{model.json}. \\[4pt] \hline
+Taille sur disque & \texttt{student-por.csv} : 93,2 Ko (93 220 octets) ; dossier \texttt{data/} complet : 98,0 Ko (98 022 octets). \\[4pt] \hline
+Données personnelles ou sensibles ? & \casecochee Non \quad \case Oui, précisez : (données publiques anonymisées sans noms ni identifiants ; présence d'attributs socio-démographiques \texttt{sexe} et \texttt{milieu} surveillée dans l'analyse des biais). \\[4pt] \hline
+\end{tabularx}
+
+\vspace{6pt}
+\zone{4.1 Description du contenu}{nature des données, période, unités, exemple d'un échantillon}{4cm}{%
+Les données proviennent de dossiers scolaires et questionnaires recueillis en 2005--2006 auprès de 649 élèves de deux lycées portugais (\texttt{GP} : Gabriel Pereira, \texttt{MS} : Mousinho da Silveira). Les variables retenues couvrent l'établissement (\texttt{GP}/\texttt{MS}), le sexe (\texttt{F}/\texttt{M}), l'âge (15--22 ans), le milieu (\texttt{U} urbain / \texttt{R} rural), le temps d'étude hebdomadaire (1--4 sur échelle ordinale), les échecs antérieurs (0--3), l'aspiration aux études supérieures (\texttt{yes}/\texttt{no}), les absences (0--32 jours) et les notes trimestrielles \texttt{note\_t1}, \texttt{note\_t2} et \texttt{note\_finale} sur 20 (observées 0--19).\\
+\textbf{Exemple (1\textsuperscript{re} ligne) :} \texttt{\{"ecole": "GP", "sexe": "F", "age": 18, "milieu": "U", "temps\_etude": 2, "echecs": 0, "vise\_etudes\_sup": "yes", "absences": 4, "note\_t1": 0, "note\_t2": 11, "note\_finale": 11\}}.\\
+En complément, le module \texttt{multiagent/models.py} embarque deux mini-corpus textuels dédiés au classificateur NLP : 55 requêtes d'exemple réparties sur 5 domaines métier et 20 messages de retour répartis sur 2 capacités techniques.
+}
+
+\zone{4.2 Prétraitement appliqué}{nettoyage, valeurs manquantes, normalisation, augmentation, encodage}{4cm}{%
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item \textbf{Sélection et renommage :} filtrage des 11 colonnes utiles et traduction française des en-têtes via le mappage déclaratif \texttt{data/etudiants.json}.
+  \item \textbf{Typage et intégrité :} conversion stricte des variables entières par \texttt{typed()} et vérification automatique des types/bornes (\texttt{infer\_fields}). Le fichier \texttt{student-por.csv} ne contient aucune valeur manquante ; en inférence, les champs numériques absents reçoivent la valeur centrée $0{,}0$.
+  \item \textbf{Standardisation Z-score :} centrage-réduction $(x - \mu)/\sigma$ sur les 6 variables numériques avec garde numérique ($\sigma < 10^{-9} \Rightarrow \sigma = 1$).
+  \item \textbf{Encodage catégoriel :} encodage \textit{one-hot} des 4 variables catégorielles (\texttt{ecole}, \texttt{sexe}, \texttt{milieu}, \texttt{vise\_etudes\_sup}), produisant un vecteur de 14 variables + 1 terme de biais (15 dimensions).
+  \item \textbf{Prévention des fuites de données :} \texttt{\_fit\_encoder} est ajusté exclusivement sur l'ensemble d'entraînement (hold-out et chacun des 5 plis de validation croisée).
+  \item \textbf{Prétraitement NLP :} normalisation Unicode NFKD, mise en minuscules, suppression de ponctuation et extraction TF-IDF d'unigrammes, bigrammes et n-grammes de caractères (3 et 4).
+\end{itemize}
+}
+
+\zone{4.3 Qualité, biais et limites du dataset}{déséquilibre des classes, représentativité, erreurs d'étiquetage}{3.8cm}{%
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item \textbf{Déséquilibre des classes :} 84,6 \% d'élèves admis ($\ge 10/20$) contre seulement 15,4 \% d'ajournés. Le classificateur logistique tend ainsi à sur-prédire la réussite sur les cas limites (8 faux positifs pour 9 vrais négatifs sur le jeu de test).
+  \item \textbf{Forte dépendance aux notes antérieures :} \texttt{note\_t2} capte l'essentiel du pouvoir prédictif (poids Ridge $+2{,}54$, contre $+0{,}37$ pour \texttt{note\_t1}), ce qui limite la prédiction précoce en l'absence des contrôles intermédiaires.
+  \item \textbf{Valeurs nulles et taille modeste :} 15 enregistrements ont \texttt{note\_finale = 0} (abandons ou absences à l'examen final), et l'effectif total (649 lignes) issu de deux lycées portugais restreint la généralisation directe à d'autres systèmes éducatifs.
+  \item \textbf{Variables sensibles :} la présence de \texttt{sexe} et \texttt{milieu} peut introduire des corrélations socio-démographiques (poids Ridge $\pm 0{,}101$ sur \texttt{sexe}) à surveiller avant un usage décisionnel réel.
+\end{itemize}
+}
+
+% =====================================================
+\partie{5}{Ce que réalise l'application}
+
+\zone{5.1 Résumé de l'application}{8 à 10 lignes : entrée, traitement, sortie, utilisateur visé}{5.5cm}{%
+L'application prend en entrée une phrase décrivant un besoin logiciel en langage naturel — via la ligne de commande (\texttt{main.py}) ou le studio web local (\texttt{studio.py} sur \texttt{127.0.0.1:8765}) — et, le cas échéant, un jeu de données tabulaire local associé (\texttt{data/etudiants.json} et \texttt{student-por.csv}). Un orchestrateur central coordonne 7 agents spécialisés communicant via une mémoire partagée thread-safe (\texttt{SharedMemory}) : l'\texttt{Analyste} identifie le domaine par NLP et déduit le schéma des données ; le \texttt{DataScientist} entraîne et évalue un double modèle ML (Ridge + Logistique L2) exporté dans \texttt{model.json} ; l'\texttt{Architecte} définit l'architecture en 5 couches, le type de site web adapté au domaine et les 9 endpoints (pages \texttt{/} et \texttt{/admin}, CRUD, \texttt{/predict}, \texttt{/model}) ; le \texttt{Développeur} génère itérativement le serveur \texttt{app.py} (HTTP + SQLite + inférence ML + CSP stricte), les fichiers du site responsive (\texttt{site/}) et les données initiales (\texttt{seed.json}). Le \texttt{Testeur} (17 tests) et l'agent \texttt{Sécurité} (13 contrôles incluant XSS et CSP) auditent ensuite le livrable en parallèle et déclenchent, dès la première passe, un unique cycle de \textit{REWORK} consolidé que le \texttt{Développeur} interprète par NLP pour activer la validation stricte et la limitation anti-DoS (\texttt{MAX\_BODY}). Enfin, l'agent \texttt{DevOps} produit le \texttt{Dockerfile} (utilisateur non-root, healthcheck), \texttt{docker-compose.yml} et le workflow CI GitHub Actions, tandis que l'application génère un rapport HTML interactif noté sur 100 à destination des développeurs, enseignants ou équipes produit.
+}
+
+\textbf{5.2 Fiche technique}
+
+\begin{tabularx}{\linewidth}{|L{5.2cm}|X|}
+\hline
+Modèle(s) utilisé(s) & \textbf{1) \texttt{TabularMLModel} :} Régression Ridge ($\alpha = 1{,}0$, résolution par élimination de Gauss) + Régression Logistique L2 ($\text{lr} = 0{,}2$, 400 époques, $\lambda = 0{,}05$). \textbf{2) \texttt{SmallTextClassifier} :} TF-IDF + Naive Bayes multinomial ($\alpha = 0{,}8$, unigrammes, bigrammes, n-grammes de caractères 3--4). \\[4pt] \hline
+Bibliothèques et frameworks & Bibliothèque standard Python uniquement (zéro dépendance externe : \texttt{http.server}, \texttt{sqlite3}, \texttt{concurrent.futures}, \texttt{unittest}, \texttt{urllib}, \texttt{json}, \texttt{csv}, \texttt{math}, \texttt{re}, \texttt{threading}, \texttt{html}) ; Docker / Compose et GitHub Actions pour le déploiement. \\[4pt] \hline
+Langage(s) de programmation & Python 3.10+ (exécuté et validé sous Python 3.11.9), HTML5/CSS3/JavaScript, YAML/Dockerfile. \\[4pt] \hline
+Métrique(s) d'évaluation & Régression ($R^2$, MAE, RMSE en hold-out 80/20 et CV 5-fold) ; Classification (Exactitude, Précision, Rappel, $F_1$, matrice de confusion) ; NLP (Exactitude) ; Qualité globale (score /100 sur 6 critères). \\[4pt] \hline
+Résultats obtenus (valeurs chiffrées) & \textbf{Ridge (hold-out / CV 5-fold) :} $R^2 = 0{,}798$ / $0{,}846$, $\text{MAE} = 0{,}836$ / $0{,}794$, $\text{RMSE} = 1{,}493$ / $1{,}268$. \textbf{Logistique L2 :} Exactitude $= 93{,}85~\%$ (CV $91{,}68~\%$), Précision $= 93{,}39~\%$, Rappel $= 100{,}0~\%$, $F_1 = 0{,}966$ (CV $0{,}953$), matrice $\text{VP}=113, \text{FP}=8, \text{FN}=0, \text{VN}=9$. \textbf{NLP :} Exactitude $= 100~\%$ sur les cas de test. \textbf{Pipeline global :} Score \textbf{98/100} en parallèle (10 étapes, 1 \textit{rework}) vs 96/100 en \texttt{--sequential} (12 étapes, 2 \textit{reworks}) ; 17/17 tests API/site OK (dont import des 649 étudiants) ; 0 vulnérabilité sur 13 contrôles (OWASP, XSS, CSP, \texttt{model.json}) ; 6/6 tests unitaires/intégration OK. \\[4pt] \hline
+Mode de déploiement & Génération locale via CLI (\texttt{python main.py}) ou studio web (\texttt{python studio.py} sur \texttt{http://127.0.0.1:8765}), produisant un site web + serveur HTTP REST autonome (\texttt{python app.py} sur \texttt{http://localhost:8000}, \texttt{/admin}) prêt pour exécution conteneurisée (\texttt{Dockerfile} \texttt{python:3.11-slim}, utilisateur non-root \texttt{appuser}, \texttt{HEALTHCHECK}, \texttt{docker-compose.yml} et CI \texttt{.github/workflows/ci.yml}). \\[4pt] \hline
+Environnement requis (OS, RAM, GPU) & Multiplateforme (Windows / Linux / macOS), Python $\ge 3.10$, RAM $< 256$ Mo, CPU uniquement (aucun GPU requis), Docker optionnel. \\[4pt] \hline
+\end{tabularx}
+
+\vspace{6pt}
+\zone{5.3 Fonctionnalités démontrables}{liste de ce qui sera montré pendant la présentation}{4cm}{%
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item \textbf{Studio web interactif (\texttt{python studio.py}) :} saisie d'une demande dans le navigateur (\texttt{127.0.0.1:8765}), suivi en direct des 7 agents, ouverture du rapport et lancement en un clic du site généré sur un port libre.
+  \item \textbf{Orchestration parallèle vs séquentielle :} exécution de \texttt{python main.py "Créer une API de gestion des étudiants"} (10 étapes, 1 \textit{rework} consolidé, score 98/100, 17/17 tests) comparée à \texttt{--sequential} (12 étapes, 2 \textit{reworks}, score 96/100).
+  \item \textbf{Sites web multi-domaines sur requête libre :} génération d'un site \textit{Catalogue} (\textit{« Catalogue de bibliothèque pour ouvrages »}, entité \texttt{livre}) et d'une \textit{Boutique e-commerce} (\textit{« creer un site ecommerce »}, panier + \texttt{/commandes} protégé par \texttt{ADMIN\_TOKEN}).
+  \item \textbf{Démonstration du site et de l'API générés (\texttt{app.py}) :} Espace scolarité (\texttt{/} et \texttt{/admin}), opérations CRUD sur \texttt{/etudiants}, rejet HTTP 400 sur entrée invalide, interrogation de \texttt{GET /etudiants/model} et prédiction en direct via \texttt{POST /etudiants/predict}.
+  \item \textbf{Consultation du rapport (\texttt{rapport.html}) et suite de tests :} métriques ML, variables influentes, frise d'orchestration et exécution de \texttt{python -m unittest discover -s tests -v} (6/6 tests OK).
+\end{itemize}
+}
+
+% =====================================================
+\partie{6}{Liens à remettre}
+
+\textit{Chaque lien doit être complet (commençant par \texttt{https://}) et accessible sans connexion.}
+
+\begin{tabularx}{\linewidth}{|L{4.4cm}|X|}
+\hline
+Lien du dépôt GitHub & \url{https://github.com/Tahatahir-IIR/Agent-multi-agents-de-d-veloppement-logiciel} \\[8pt] \hline
+Branche ou tag à évaluer & \texttt{main} \\[8pt] \hline
+Lien Drive public des vidéos & \\[18pt] \hline
+Lien Drive Démo de l'application & \\[18pt] \hline
+\end{tabularx}
+
+\vspace{6pt}
+\textbf{Autres liens} (à reporter aussi dans le planning de présentation) :
+
+\begin{tabularx}{\linewidth}{|L{4.4cm}|X|}
+\hline
+Lien Drive des exécutables & \\[12pt] \hline
+Lien d'installation de l'application & \\[12pt] \hline
+Lien du rapport & \\[12pt] \hline
+Lien de la présentation & \\[12pt] \hline
+\end{tabularx}
+
+\vspace{6pt}
+\textbf{Liste de vérification avant remise} :
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt,label=$\square$]
+  \item Tous les liens s'ouvrent en navigation privée, sans demande d'autorisation.
+  \item Le dépôt GitHub contient un \texttt{README} avec les étapes d'installation et d'exécution.
+  \item Le dépôt GitHub contient le code source, le fichier des dépendances et la description du dataset (ou le lien pour l'obtenir).
+  \item Les vidéos sont lisibles, avec un son audible, et montrent l'application en fonctionnement.
+  \item Le dossier de démonstration permet de lancer l'application sans modifier le code.
+\end{itemize}
+
+% =====================================================
+\partie{7}{Bilan de l'expérience}
+
+\textbf{7.1 Atteinte des objectifs}
+
+\begin{tabularx}{\linewidth}{|X|c|c|c|}
+\hline
+\rowcolor{lightnavy}
+\textbf{Objectif ou fonctionnalité du cahier des charges} & \textbf{Atteint} & \textbf{Partiel} & \textbf{Non atteint} \\ \hline
+Orchestrateur multi-agents, mémoire partagée et boucle \textit{REWORK} & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+Analyse NLP des besoins et exploitation du dataset UCI (649 étudiants) & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+Entraînement et exposition du modèle ML tabulaire (\texttt{model.json}, \texttt{/predict}) & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+Génération d'API REST sécurisée, tests automatisés et exécution parallèle & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+Conteneurisation Docker/Compose, pipeline CI et rapport qualité HTML & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+\end{tabularx}
+
+\vspace{8pt}
+\textbf{7.2 Répartition du travail}
+
+\begin{tabularx}{\linewidth}{|p{4.5cm}|X|c|}
+\hline
+\rowcolor{lightnavy}
+\textbf{Membre} & \textbf{Tâches réalisées} & \textbf{Part (\%)} \\ \hline
+Tahir Taha (\texttt{Tahatahir-IIR}) & Architecture multi-agents, orchestrateur parallèle, modèles ML/NLP (\texttt{models.py}), génération de l'API REST et conteneurisation Docker/CI & 50 \% \\ \hline
+Khaldoun Soufiane (\texttt{Soufiane205}) & Intégration et analyse du dataset UCI, tests automatisés (\texttt{test\_multiagent.py}), audit sécurité OWASP, rapport HTML et documentation & 50 \% \\ \hline
+\end{tabularx}
+
+\vspace{8pt}
+\zone{7.3 Difficultés rencontrées et solutions}{techniques, organisationnelles, données}{5cm}{%
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item \textbf{Implémentation ML/NLP sans bibliothèques tierces :} écrire la régression Ridge (pivot partiel de Gauss), la régression logistique L2 et TF-IDF + Naive Bayes en Python pur a demandé une vigilance particulière sur la stabilité numérique (sigmoïde numériquement stable, garde sur $\sigma < 10^{-9}$) et la prévention des fuites de données en validation croisée.
+  \item \textbf{Accès concurrent à la mémoire partagée :} l'exécution parallèle de \texttt{Testeur} et \texttt{Sécurité} a été sécurisée par un verrou réentrant (\texttt{threading.RLock}) dans \texttt{SharedMemory}, un verrou d'affichage (\texttt{\_PRINT\_LOCK}) et la consolidation des retours vers le \texttt{Développeur}.
+  \item \textbf{Génération de code par gabarits :} l'utilisation initiale de \texttt{.format()} provoquait des conflits avec les accolades Python/JSON ; le passage à des marqueurs explicites \texttt{\_\_XXX\_\_} a fiabilisé la génération d'\texttt{app.py} et de \texttt{test\_api.py}.
+\end{itemize}
+}
+
+\zone{7.4 Ce qui a bien fonctionné}{choix techniques, méthode de travail, outils}{3.5cm}{%
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item L'architecture modulaire basée sur la classe abstraite \texttt{Agent} et \texttt{SharedMemory}, qui a permis d'insérer l'agent \texttt{DataScientist} sans refondre les autres agents.
+  \item L'exécution parallèle de \texttt{Testeur} et \texttt{Sécurité}, divisant par deux le nombre de \textit{reworks} (de 2 à 1).
+  \item La batterie de tests automatisés \texttt{unittest} (6 tests de bout en bout validant à chaque modification les métriques ML, le score qualité et la sécurité).
+\end{itemize}
+}
+
+\zone{7.5 Compétences acquises}{techniques et transversales}{3.8cm}{%
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item Conception de systèmes multi-agents (tableau noir \textit{blackboard}, routage par messages, parallélisme \texttt{ThreadPoolExecutor}).
+  \item Maîtrise interne des algorithmes de ML/NLP (Ridge, régression logistique L2, validation croisée 5-fold sans fuite, TF-IDF + Naive Bayes).
+  \item Sécurité applicative (prévention des injections SQL par requêtes paramétrées, validation stricte, limitation anti-DoS), tests automatisés et bonnes pratiques Docker/CI.
+\end{itemize}
+}
+
+\zone{7.6 Limites de la solution et pistes d'amélioration}{ce que vous feriez avec plus de temps}{4cm}{%
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item \textbf{Connecteur LLM optionnel :} brancher un LLM (local ou API) derrière la même interface \texttt{Agent.run} pour générer des architectures arbitraires au-delà des gabarits actuels, tout en gardant le mode local comme repli.
+  \item \textbf{Gestion du déséquilibre de classes et calibrage :} appliquer une pondération de classes ou un ajustement de seuil sur la classification de réussite (84,6 \% vs 15,4 \%).
+  \item \textbf{Extension fonctionnelle et sécurité avancée :} prendre en charge des applications multi-entités avec comptes utilisateurs et authentification complète de l'API, ajouter la génération d'outils CLI et un suivi historique comparatif des métriques ML entre exécutions.
+\end{itemize}
+}
+
+\zone{7.7 Ce que vous feriez différemment}{si vous recommenciez le projet}{3.5cm}{%
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item Concevoir dès le départ l'architecture avec parallélisme des vérifications et injection de l'agent \texttt{DataScientist} pour éviter une refactorisation intermédiaire.
+  \item Définir un format déclaratif unifié (JSON Schema / OpenAPI) entre l'\texttt{Analyste}, l'\texttt{Architecte} et le \texttt{Testeur} afin de faciliter l'ajout de nouveaux domaines et modèles ML.
+\end{itemize}
+}
+
+\Needspace{5cm}
+\textbf{7.8 Auto-évaluation} (entourer ou cocher, de 1 = très faible à 5 = excellent) :
+
+\begin{tabularx}{\linewidth}{|X|c|c|c|c|c|}
+\hline
+\rowcolor{lightnavy}
+\textbf{Critère} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} \\ \hline
+Qualité technique du projet & $\square$ & $\square$ & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+Qualité des données et de l'évaluation & $\square$ & $\square$ & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+Travail d'équipe & $\square$ & $\square$ & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+Respect des délais & $\square$ & $\square$ & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+Satisfaction globale & $\square$ & $\square$ & $\square$ & $\square$ & $\boxtimes$ \\ \hline
+\end{tabularx}
+
+\vspace{8pt}
+\zone{7.9 Commentaires libres}{sur le module, le projet ou l'encadrement}{3cm}{%
+Ce projet de fin de module a offert un cadre concret pour relier l'ingénierie logicielle (API REST, tests, sécurité OWASP, Docker, CI/CD) à l'intelligence artificielle appliquée (NLP, ML tabulaire et systèmes multi-agents) dans une architecture sobre, compréhensible et reproductible.
+}
+
+% =====================================================
+\partie{8}{Déclaration}
+
+\textbf{Sources et outils d'IA générative utilisés} (le cas échéant, préciser pour quelles tâches) :
+
+\zone{8.1 Déclaration d'usage}{outils, tâches concernées, vérification effectuée}{2.8cm}{%
+Des outils d'IA générative (assistant de développement Antigravity / Gemini) ont été utilisés en appui pour la structuration de la documentation et l'aide au remplissage structuré de ce questionnaire \LaTeX\ à partir du code source et des métriques du dépôt. L'ensemble des chiffres, résultats de tests et comportements décrits ont été vérifiés directement par l'exécution de la suite \texttt{unittest} et de scripts d'inspection Python sur le projet.
+}
+
+\casecochee Nous certifions que les informations de ce questionnaire sont exactes et que le travail présenté est celui de notre groupe.
+
+\vspace{14pt}
+\begin{tabularx}{\linewidth}{XXX}
+\textbf{Date :} \dotfill & \textbf{Nom du représentant :} Tahir Taha & \textbf{Signature :} \dotfill \\
+\end{tabularx}
+
+\end{document}

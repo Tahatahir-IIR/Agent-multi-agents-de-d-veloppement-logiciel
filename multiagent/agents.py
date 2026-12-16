@@ -1,7 +1,8 @@
-"""Les six agents spécialisés."""
+"""Les sept agents spécialisés."""
 from __future__ import annotations
 
 import csv
+import html
 import json
 import re
 import subprocess
@@ -9,8 +10,18 @@ import sys
 import unicodedata
 from pathlib import Path
 
+from . import site_templates as S
 from . import templates as T
+from . import website
 from .core import Agent, AgentResult, SharedMemory, say
+from .models import (
+    DOMAIN_PLURALS,
+    DOMAIN_SYNONYMS,
+    GENERIC_WORDS,
+    TabularMLModel,
+    build_domain_classifier,
+    build_feedback_classifier,
+)
 
 # Connaissance métier de l'analyste : champs typiques par entité.
 DOMAIN_FIELDS = {
@@ -31,6 +42,20 @@ DOMAIN_FIELDS = {
         {"name": "nom", "type": "str", "required": True},
         {"name": "prix_centimes", "type": "int", "required": True, "min": 0, "max": 10_000_000},
         {"name": "fournisseur_email", "type": "email", "required": False},
+    ],
+    "tache": [
+        {"name": "titre", "type": "str", "required": True},
+        {"name": "description", "type": "str", "required": False},
+        {"name": "priorite", "type": "int", "required": True, "min": 1, "max": 5},
+        {"name": "statut", "type": "str", "required": True, "choices": ["a_faire", "en_cours", "termine"]},
+    ],
+    "employe": [
+        {"name": "nom", "type": "str", "required": True},
+        {"name": "prenom", "type": "str", "required": True},
+        {"name": "email", "type": "email", "required": True},
+        {"name": "poste", "type": "str", "required": True},
+        {"name": "departement", "type": "str", "required": True},
+        {"name": "salaire_mensuel", "type": "int", "required": True, "min": 1000, "max": 50_000},
     ],
 }
 DEFAULT_FIELDS = [{"name": "nom", "type": "str", "required": True},
@@ -84,16 +109,58 @@ def slug(text: str) -> str:
 class Analyst(Agent):
     name, role = "Analyste", "préciser les besoins"
 
+    def __init__(self):
+        self.domain_classifier = build_domain_classifier()
+
+    @staticmethod
+    def extract_noun(request: str) -> tuple[str, str]:
+        """Nom qui suit « gestion » (articles ignorés) et son expression de deux mots, ou ("", "")."""
+        _, found, tail = f"_{slug(request)}_".partition("_gestion_")
+        words = [w for w in tail.split("_") if w and w not in GENERIC_WORDS and not w.isdigit()] if found else []
+        return (words[0], "_".join(words[:2])) if words else ("", "")
+
+    def identify(self, request: str) -> tuple[str, str, str, str, float]:
+        """Retourne (entité, ressource, méthode, domaine prédit, confiance)."""
+        pred_domain, conf = self.domain_classifier.predict(request)
+        noun, phrase = self.extract_noun(request)
+        singular = noun[:-1] if noun.endswith("s") and len(noun) > 1 else noun
+        mapped = DOMAIN_SYNONYMS.get(phrase) or DOMAIN_SYNONYMS.get(singular, singular)
+        if noun and (mapped in DOMAIN_FIELDS or (DATA_DIR / f"{DOMAIN_PLURALS.get(mapped, noun)}.json").exists()):
+            return mapped, DOMAIN_PLURALS.get(mapped, noun), "NLP + extraction", pred_domain, conf
+        if noun:
+            # « gestion des voitures » nomme l'entité ; « gestion d'une bibliothèque » décrit un domaine.
+            classes = self.domain_classifier.word_classes(noun) if noun == singular else set()
+            if pred_domain in classes:
+                return pred_domain, DOMAIN_PLURALS[pred_domain], "modèle NLP", pred_domain, conf
+            if len(classes) == 1:  # le nom lui-même est plus fiable que la phrase entière
+                domain = next(iter(classes))
+                return domain, DOMAIN_PLURALS[domain], "vocabulaire du domaine", pred_domain, conf
+            return singular, noun, "extraction libre", pred_domain, conf
+        support = self.domain_classifier.evidence(request)
+        if conf >= 0.35 and pred_domain in support:
+            return pred_domain, DOMAIN_PLURALS[pred_domain], "modèle NLP", pred_domain, conf
+        if len(support) == 1:  # un mot propre à un seul domaine l'emporte sur la phrase entière
+            domain = next(iter(support))
+            return domain, DOMAIN_PLURALS[domain], "vocabulaire du domaine", pred_domain, conf
+        return "ressource", "ressources", "défaut", pred_domain, conf
+
     def run(self, memory: SharedMemory, feedback):
-        m = re.search(r"gestion (?:des |de |du |d')?([\wéèêàç]+)", memory.request, re.I)
-        plural = slug(m.group(1)) if m else "ressources"
-        singular = plural[:-1] if plural.endswith("s") else plural
+        singular, plural, method, pred_domain, conf = self.identify(memory.request)
+
+        say(self.name, f"Modèle NLP : domaine « {pred_domain} » (confiance {conf:.0%}, méthode : {method})")
+
         meta, rows = load_dataset(plural)
         if rows:
             # Modèle = identité + champs déduits du dataset réel
             fields = IDENTITY_FIELDS + infer_fields(rows)
-            dataset = {"source": meta["source"], "url": meta["url"], "rows": len(rows),
-                       "samples": [typed(r, fields) for r in rows]}
+            dataset = {
+                "source": meta["source"],
+                "url": meta["url"],
+                "rows": len(rows),
+                "target": meta.get("target"),
+                "pass_threshold": meta.get("pass_threshold", 10),
+                "samples": [typed(r, fields) for r in rows],
+            }
             say(self.name, f"Dataset trouvé : {meta['source']} ({len(rows)} lignes)")
             for f in fields[len(IDENTITY_FIELDS):]:
                 rule = f"{f['min']}..{f['max']}" if f["type"] == "int" else f"∈ {f['choices']}" if "choices" in f else "texte"
@@ -101,6 +168,7 @@ class Analyst(Agent):
         else:
             fields = DOMAIN_FIELDS.get(singular, DEFAULT_FIELDS)
             dataset = None
+
         stories = [
             f"En tant qu'administrateur, je veux créer un {singular}",
             f"En tant qu'utilisateur, je veux lister les {plural}",
@@ -108,16 +176,88 @@ class Analyst(Agent):
             f"En tant qu'administrateur, je veux modifier un {singular}",
             f"En tant qu'administrateur, je veux supprimer un {singular}",
         ]
-        nfr = ["Validation stricte des entrées (types, champs obligatoires, email)",
-               "Réponses JSON et codes HTTP standards (201, 400, 404…)",
-               "Persistance des données", "Déployable en conteneur"]
-        memory.put("requirements", {"entity": singular, "resource": plural, "fields": fields,
-                                    "user_stories": stories, "non_functional": nfr, "dataset": dataset})
+        nfr = [
+            "Validation stricte des entrées (types, champs obligatoires, email)",
+            "Réponses JSON et codes HTTP standards (201, 400, 404…)",
+            "Persistance des données",
+            "Déployable en conteneur",
+        ]
+        if dataset and dataset.get("target"):
+            stories.append(f"En tant qu'utilisateur, je veux prédire {dataset['target']} d'un {singular} via le modèle ML")
+            nfr.append("Exposition d'un modèle ML entraîné et évalué (inférence JSON)")
+        stories.append(f"En tant que visiteur, je veux parcourir et rechercher les {plural} sur un site web")
+        if singular == "produit":
+            stories.append("En tant que client, je veux remplir un panier et passer commande")
+        nfr.append("Site web responsive et accessible (clavier, contraste, mode sombre)")
+
+        memory.put("requirements", {
+            "entity": singular,
+            "resource": plural,
+            "fields": fields,
+            "user_stories": stories,
+            "non_functional": nfr,
+            "dataset": dataset,
+            "nlp": {"predicted_domain": pred_domain, "confidence": round(conf, 3), "method": method},
+        })
         for s in stories:
             print(f"{' ' * 16}• {s}")
-        return AgentResult(True, f"Entité « {singular} » identifiée, {len(fields)} champs"
-                                 f"{' (dont ' + str(len(fields) - len(IDENTITY_FIELDS)) + ' issus du dataset)' if dataset else ''}, "
-                                 f"{len(stories)} user stories, {len(nfr)} exigences non fonctionnelles")
+        return AgentResult(
+            True,
+            f"Entité « {singular} » identifiée ({method}), {len(fields)} champs"
+            f"{' (dont ' + str(len(fields) - len(IDENTITY_FIELDS)) + ' issus du dataset)' if dataset else ''}, "
+            f"{len(stories)} user stories, {len(nfr)} exigences non fonctionnelles",
+        )
+
+
+# ---------------------------------------------------------------------------
+class DataScientist(Agent):
+    name, role = "DataScientist", "entraîner et évaluer le modèle ML"
+
+    def run(self, memory: SharedMemory, feedback):
+        r = memory.get("requirements")
+        dataset = r.get("dataset")
+        if not dataset or not dataset.get("target"):
+            memory.put("ml_model", None)
+            return AgentResult(True, "Aucun dataset tabulaire avec cible — étape ML ignorée")
+
+        model = TabularMLModel()
+        summary = model.fit(
+            dataset["samples"],
+            r["fields"],
+            target=dataset["target"],
+            pass_threshold=dataset.get("pass_threshold", 10),
+        )
+        model.save(memory.workdir / "model.json")
+
+        sample_row = dataset["samples"][0]
+        sample_input = {
+            f["name"]: sample_row[f["name"]]
+            for f in model.feature_fields
+            if f["name"] in sample_row
+        }
+        ml_meta = {**summary, "file": "model.json", "sample_input": sample_input}
+        memory.put("ml_model", ml_meta)
+
+        reg = summary["metrics"]["regression"]
+        clf = summary["metrics"]["classification"]
+        cv = summary["metrics"]["cv"]
+        top_str = ", ".join(f"{t['feature']} ({t['weight']:+.2f})" for t in summary["top_features"][:3])
+        say(self.name, f"Régression Ridge : R²={reg['r2']:.3f}, MAE={reg['mae']:.3f}, CV R²={cv['r2']:.3f}")
+        say(self.name, f"Classification L2 : exactitude={clf['accuracy']:.1%}, F1={clf['f1']:.3f} ; Top variables : {top_str}")
+
+        issues = []
+        if reg["r2"] < 0.3:
+            issues.append(f"Qualité de régression insuffisante (R²={reg['r2']:.2f} < 0.30)")
+        if clf["accuracy"] < 0.65:
+            issues.append(f"Qualité de classification insuffisante (exactitude={clf['accuracy']:.1%} < 65%)")
+        if issues:
+            return AgentResult(False, "Modèle ML sous le seuil de qualité", rework_to="Analyste", issues=issues)
+
+        return AgentResult(
+            True,
+            f"Modèle ML entraîné (Ridge R²={reg['r2']:.2f}, MAE={reg['mae']:.2f} ; "
+            f"Logistique acc={clf['accuracy']:.0%}, F1={clf['f1']:.2f}) → model.json",
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -127,20 +267,40 @@ class Architect(Agent):
     def run(self, memory, feedback):
         r = memory.get("requirements")
         res = r["resource"]
+        ml = memory.get("ml_model")
+        layers = ["HTTP Handler (routage, sérialisation)", "Validation", "Repository (SQLite, requêtes paramétrées)"]
+        endpoints = [
+            ["POST", f"/{res}", "Créer"], ["GET", f"/{res}", "Lister"], ["GET", f"/{res}/{{id}}", "Consulter"],
+            ["PUT", f"/{res}/{{id}}", "Modifier"], ["DELETE", f"/{res}/{{id}}", "Supprimer"],
+        ]
+        files = ["app.py", "site/index.html", "site/admin.html", "site/style.css", "site/site.js", "site/admin.js",
+                 "tests/test_api.py", "Dockerfile", "docker-compose.yml", ".github/workflows/ci.yml"]
+        site = website.design_website(r, ml)
+        layers.insert(0, f"Site web « {site['kind']} » (HTML/CSS/JS statiques, sans script en ligne)")
+        endpoints.insert(0, ["GET", "/admin", "Administration du site"])
+        endpoints.insert(0, ["GET", "/", f"Site web : {site['title']}"])
+        if site["features"]["cart"]:
+            endpoints.append(["POST", "/commandes", "Passer commande (total recalculé par le serveur)"])
+            endpoints.append(["GET", "/commandes", "Lister les commandes (jeton administrateur)"])
+        if ml:
+            layers.append("Inférence ML (modèle Ridge + Logistique chargé depuis model.json)")
+            endpoints.append(["POST", f"/{res}/predict", f"Prédire {ml['target']} (modèle ML)"])
+            endpoints.append(["GET", f"/{res}/model", "Informations et métriques du modèle ML"])
+            files.insert(1, "model.json")
+
         arch = {
             "style": "API REST, architecture en couches",
-            "layers": ["HTTP Handler (routage, sérialisation)", "Validation", "Repository (SQLite, requêtes paramétrées)"],
+            "layers": layers,
             "stack": "Python 3.11, bibliothèque standard uniquement",
-            "endpoints": [
-                ["POST", f"/{res}", "Créer"], ["GET", f"/{res}", "Lister"], ["GET", f"/{res}/{{id}}", "Consulter"],
-                ["PUT", f"/{res}/{{id}}", "Modifier"], ["DELETE", f"/{res}/{{id}}", "Supprimer"],
-            ],
-            "files": ["app.py", "tests/test_api.py", "Dockerfile", "docker-compose.yml", ".github/workflows/ci.yml"],
+            "endpoints": endpoints,
+            "files": files,
+            "website": site,
         }
         memory.put("architecture", arch)
         for verb, path, desc in arch["endpoints"]:
             print(f"{' ' * 16}• {verb:<6} {path:<22} {desc}")
-        return AgentResult(True, f"{len(arch['layers'])} couches, {len(arch['endpoints'])} endpoints, stack : {arch['stack']}")
+        return AgentResult(True, f"Site « {site['kind']} » ({site['layout']}), {len(arch['layers'])} couches, "
+                                 f"{len(arch['endpoints'])} endpoints, stack : {arch['stack']}")
 
 
 # ---------------------------------------------------------------------------
@@ -151,32 +311,79 @@ class Developer(Agent):
     def __init__(self):
         self.capabilities: set[str] = set()
         self.iteration = 0
+        self.feedback_classifier = build_feedback_classifier()
 
     def run(self, memory, feedback):
         self.iteration += 1
-        for issue in feedback:
-            low = issue.lower()
-            if "400" in low or "valid" in low:
-                self.capabilities.add("validation")
-            if "taille" in low or "dos" in low:
-                self.capabilities.add("body_limit")
         if feedback:
-            say(self.name, f"Prise en compte des retours, ajout : {', '.join(sorted(self.capabilities))}")
+            inferred = []
+            for issue in feedback:
+                cap, conf = self.feedback_classifier.predict(issue)
+                self.capabilities.add(cap)
+                inferred.append(f"{cap} ({conf:.0%})")
+            say(self.name, f"Retours interprétés par NLP : {', '.join(inferred)} → capacités : {', '.join(sorted(self.capabilities))}")
 
         r = memory.get("requirements")
-        code = (T.APP
-                .replace("__TITLE__", f"de gestion des {r['resource']}")
-                .replace("__RESOURCE__", r["resource"])
-                .replace("__ITER__", str(self.iteration))
-                .replace("__FIELDS__", repr(r["fields"]))
-                .replace("__VALIDATION__", T.VALIDATION_FULL if "validation" in self.capabilities else T.VALIDATION_NONE)
-                .replace("__BODY_LIMIT__", T.BODY_LIMIT if "body_limit" in self.capabilities else "")
-                .replace("__BODY_CHECK__", T.BODY_CHECK if "body_limit" in self.capabilities else ""))
+        site = memory.get("architecture")["website"]
+        orders = site["features"]["cart"]
+        has_ml = bool(memory.get("ml_model"))
+        val_ml = (T.ML_VALIDATION_FULL if "validation" in self.capabilities else T.ML_VALIDATION_NONE) if has_ml else ""
+        code = (
+            T.APP
+            .replace("__TITLE__", f"de gestion des {r['resource']}")
+            .replace("__RESOURCE__", r["resource"])
+            .replace("__ITER__", str(self.iteration))
+            .replace("__FIELDS__", repr(r["fields"]))
+            .replace("__VALIDATION__", T.VALIDATION_FULL if "validation" in self.capabilities else T.VALIDATION_NONE)
+            .replace("__BODY_LIMIT__", T.BODY_LIMIT if "body_limit" in self.capabilities else "")
+            .replace("__BODY_CHECK__", T.BODY_CHECK if "body_limit" in self.capabilities else "")
+            .replace("__ML_BLOCK__", T.ML_BLOCK if has_ml else "ML_ENABLED = False")
+            .replace("__ML_VALIDATION__", val_ml)
+            .replace("__ML_HANDLE__", T.ML_HANDLE if has_ml else "")
+            .replace("__ORDERS_BLOCK__", T.ORDERS_BLOCK if orders else T.ORDERS_NONE)
+            .replace("__ORDERS_HANDLE__", T.ORDERS_HANDLE if orders else "")
+            .replace("__PRICE_FIELD__", site["price"] or "")
+            .replace("__NAME_FIELD__", site["title_fields"][0])
+        )
         out = memory.workdir / "app.py"
         out.write_text(code, encoding="utf-8")
+        pages = self.write_site(memory.workdir, r, site)
         memory.put("code_iteration", self.iteration)
         mode = "MVP CRUD" if not self.capabilities else "CRUD + " + ", ".join(sorted(self.capabilities))
-        return AgentResult(True, f"app.py v{self.iteration} écrit ({len(code.splitlines())} lignes, {mode})")
+        if has_ml:
+            mode += " + ML"
+        if orders:
+            mode += " + commandes"
+        return AgentResult(True, f"app.py v{self.iteration} écrit ({len(code.splitlines())} lignes, {mode}) "
+                                 f"+ site « {site['kind']} » ({pages} fichiers)")
+
+    @staticmethod
+    def write_site(workdir: Path, requirements: dict, site: dict) -> int:
+        """Écrit le site (pages, style, scripts) et les données de démonstration ; retourne le nombre de fichiers."""
+        def as_json(data):  # sûr dans un bloc <script> : « </script> » ne peut pas y apparaître
+            return json.dumps(data, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+        def fill(page, spec):
+            return (page.replace("__TITLE__", html.escape(site["title"])).replace("__TAGLINE__", html.escape(site["tagline"]))
+                    .replace("__KIND__", site["kind"]).replace("__RESOURCE__", site["resource"]).replace("__SPEC__", as_json(spec)))
+
+        admin = {key: site[key] for key in ("title", "resource", "price", "value_labels", "ml")}
+        admin.update(fields=site["form"], orders=site["features"]["cart"])
+        files = {
+            "index.html": fill(S.SITE_INDEX, site),
+            "admin.html": fill(S.ADMIN_HTML, admin),
+            "style.css": S.STYLE_CSS,
+            "site.js": S.SITE_JS,
+            "admin.js": S.ADMIN_JS,
+        }
+        site_dir = workdir / "site"
+        site_dir.mkdir(exist_ok=True)
+        for name, content in files.items():
+            (site_dir / name).write_text(content, encoding="utf-8")
+        seed = website.seed_rows(requirements)
+        if seed:
+            (workdir / "seed.json").write_text(json.dumps(seed, ensure_ascii=False, indent=1), encoding="utf-8")
+        return len(files) + bool(seed)
 
 
 # ---------------------------------------------------------------------------
@@ -185,7 +392,11 @@ class Tester(Agent):
 
     @staticmethod
     def sample(field):
-        return {"int": field.get("min", 0) + 5, "email": "jean.dupont@exemple.fr"}.get(field["type"], "Exemple")
+        if "choices" in field and field["choices"]:
+            return field["choices"][0]
+        low = field.get("min", 0)
+        value = min(low + 5, field.get("max", low + 5))  # toujours dans les bornes (ex. priorité 1..5)
+        return {"int": value, "email": "jean.dupont@exemple.fr"}.get(field["type"], "Exemple")
 
     def run(self, memory, feedback):
         r = memory.get("requirements")
@@ -202,26 +413,45 @@ class Tester(Agent):
         bounded = next((f for f in fields if f["type"] == "int" and "max" in f), None)
         out_of_range = dict(valid, **{bounded["name"]: bounded["max"] + 1}) if bounded else None
 
+        site = memory.get("architecture")["website"]
+        seed_path = memory.workdir / "seed.json"
+        seed = json.loads(seed_path.read_text(encoding="utf-8")) if seed_path.exists() else []
+        ml = memory.get("ml_model")
+        ml_sample = ml["sample_input"] if ml else None
+        ml_invalid = None
+        if ml and ml_sample:
+            ml_bounded = next((f for f in ml["feature_fields"] if f["type"] == "int" and "max" in f), None)
+            if ml_bounded:
+                ml_invalid = dict(ml_sample, **{ml_bounded["name"]: ml_bounded["max"] + 10})
+            else:
+                first_key = next(iter(ml_sample))
+                ml_invalid = {k: v for k, v in ml_sample.items() if k != first_key}
+
         tests_dir = memory.workdir / "tests"
         tests_dir.mkdir(exist_ok=True)
         (tests_dir / "__init__.py").write_text("", encoding="utf-8")
         (tests_dir / "test_api.py").write_text(
             T.TESTS.replace("__RESOURCE__", r["resource"]).replace("__VALID__", repr(valid))
             .replace("__INVALID_EMAIL__", repr(invalid_email)).replace("__MISSING_FIELD__", repr(missing))
-            .replace("__DATASET_ROWS__", repr(real_rows)).replace("__OUT_OF_RANGE__", repr(out_of_range)),
+            .replace("__DATASET_ROWS__", repr(real_rows)).replace("__OUT_OF_RANGE__", repr(out_of_range))
+            .replace("__ML_SAMPLE__", repr(ml_sample)).replace("__ML_INVALID__", repr(ml_invalid))
+            .replace("__SITE_TITLE__", repr(html.escape(site["title"]))).replace("__SEED_ROWS__", repr(seed[:20]))
+            .replace("__ORDERS__", repr(site["features"]["cart"])),
             encoding="utf-8")
 
         proc = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"],
                               cwd=memory.workdir, capture_output=True, text=True, timeout=60)
         output = proc.stderr
-        total = int(m.group(1)) if (m := re.search(r"Ran (\d+) test", output)) else 0
+        skipped = int(m.group(1)) if (m := re.search(r"skipped=(\d+)", output)) else 0
+        ran = int(m.group(1)) if (m := re.search(r"Ran (\d+) test", output)) else 0
+        total = ran - skipped  # un test ignoré (pas de dataset / modèle ML) n'est pas un test réussi
         failed = re.findall(r"^(?:FAIL|ERROR): (\w+)", output, re.M)
         passed = total - len(failed)
-        memory.put("test_report", {"total": total, "passed": passed, "failed": failed})
+        memory.put("test_report", {"total": total, "passed": passed, "skipped": skipped, "failed": failed})
         if failed:
             return AgentResult(False, f"{passed}/{total} tests réussis", rework_to="Développeur",
                                issues=[f"Échec {t} : comportement attendu (validation → HTTP 400) non respecté" for t in failed])
-        return AgentResult(True, f"{passed}/{total} tests réussis")
+        return AgentResult(True, f"{passed}/{total} tests réussis" + (f" ({skipped} sans objet)" if skipped else ""))
 
 
 # ---------------------------------------------------------------------------
@@ -233,23 +463,48 @@ class Security(Agent):
         (r"execute\([^)]*%\s", "Injection SQL : requête construite par formatage %"),
         (r"execute\([^)]*\.format\(", "Injection SQL : requête construite par .format()"),
         (r"\beval\(|\bexec\(", "Exécution de code dynamique (eval/exec)"),
+        (r"\bpickle\.load", "Désérialisation non sécurisée (pickle)"),
         (r"(?i)(password|secret|api_key)\s*=\s*[\"'][^\"']+[\"']", "Secret codé en dur"),
         (r"0\.0\.0\.0\"\)", "Écoute sur toutes les interfaces par défaut"),
+    ]
+    SITE_RULES = [
+        (r"\.innerHTML\s*=|outerHTML|insertAdjacentHTML|document\.write", "XSS : insertion de HTML brut dans le site"),
+        (r"\beval\(|new Function\(|setTimeout\(\s*[\"'`]", "Exécution de code dynamique dans le site (eval)"),
     ]
 
     def run(self, memory, feedback):
         code = (memory.workdir / "app.py").read_text(encoding="utf-8")
         findings = [msg for pattern, msg in self.RULES if re.search(pattern, code)]
-        if "MAX_BODY" not in code:
+        if not re.search(r"if length > MAX_BODY:\s+raise PayloadTooLarge", code):
             findings.append("Pas de limite de taille des requêtes (risque de DoS par corps volumineux)")
         if "def validate" in code and "errors.append" not in code:
             findings.append("Aucune validation des entrées utilisateur")
+
         checks = len(self.RULES) + 2
+        site_dir = memory.workdir / "site"
+        scripts = "\n".join(p.read_text(encoding="utf-8") for p in sorted(site_dir.glob("*.js"))) if site_dir.is_dir() else ""
+        findings += [msg for pattern, msg in self.SITE_RULES if re.search(pattern, scripts)]
+        if "Content-Security-Policy" not in code or "'unsafe-inline'" in code:
+            findings.append("Site sans politique de sécurité du contenu (CSP) stricte")
+        checks += len(self.SITE_RULES) + 1
+        if "ORDERS_ENABLED = True" in code:
+            checks += 1
+            if "hmac.compare_digest" not in code or "Jeton administrateur requis" not in code:
+                findings.append("Liste des commandes (données personnelles) accessible sans jeton administrateur")
+        ml = memory.get("ml_model")
+        model_path = memory.workdir / "model.json"
+        if ml and model_path.exists():
+            checks += 1
+            try:
+                json.loads(model_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                findings.append("Fichier model.json corrompu ou invalide")
+
         memory.put("security_report", {"checks": checks, "findings": findings})
         if findings:
             return AgentResult(False, f"{len(findings)} vulnérabilité(s) sur {checks} contrôles",
                                rework_to="Développeur", issues=findings)
-        return AgentResult(True, f"Audit OK : {checks} contrôles passés (OWASP : injection, DoS, secrets, validation)")
+        return AgentResult(True, f"Audit OK : {checks} contrôles passés (OWASP : injection, DoS, secrets, validation, XSS, CSP)")
 
 
 # ---------------------------------------------------------------------------
@@ -258,14 +513,23 @@ class DevOps(Agent):
 
     def run(self, memory, feedback):
         res = memory.get("requirements")["resource"]
+        has_ml = bool(memory.get("ml_model"))
         wd = memory.workdir
-        (wd / "Dockerfile").write_text(T.DOCKERFILE.replace("__RESOURCE__", res), encoding="utf-8")
-        (wd / "docker-compose.yml").write_text(T.COMPOSE, encoding="utf-8")
+        copy_model = "COPY model.json .\n" if has_ml else ""
+        copy_seed = "COPY seed.json .\n" if (wd / "seed.json").exists() else ""
+        orders = memory.get("architecture")["website"]["features"]["cart"]
+        (wd / "Dockerfile").write_text(
+            T.DOCKERFILE.replace("__RESOURCE__", res).replace("__COPY_MODEL__", copy_model).replace("__COPY_SEED__", copy_seed),
+            encoding="utf-8",
+        )
+        # Jeton admin fourni par l'environnement (sinon généré au démarrage et affiché dans les logs)
+        env = "    environment:\n      ADMIN_TOKEN: ${ADMIN_TOKEN:-}\n" if orders else ""
+        (wd / "docker-compose.yml").write_text(T.COMPOSE.replace("__COMPOSE_ENV__", env), encoding="utf-8")
         ci = wd / ".github" / "workflows"
         ci.mkdir(parents=True, exist_ok=True)
         (ci / "ci.yml").write_text(T.CI.replace("__RESOURCE__", res), encoding="utf-8")
         files = ["Dockerfile", "docker-compose.yml", ".github/workflows/ci.yml"]
-        ready = all((wd / f).exists() for f in files)
+        ready = all((wd / f).exists() for f in files) and (wd / "site" / "index.html").exists()
         memory.put("devops_report", {"files": files, "ready": ready})
         return AgentResult(ready, "Dockerfile (utilisateur non-root, healthcheck), docker-compose, pipeline CI GitHub Actions",
                            rework_to=None if ready else "DevOps")

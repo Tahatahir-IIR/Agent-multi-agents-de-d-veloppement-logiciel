@@ -3,6 +3,8 @@
   "url": "https://archive.ics.uci.edu/dataset/320/student+performance",
   "file": "student-por.csv",
   "separator": ";",
+  "target": "note_finale",
+  "pass_threshold": 10,
   "columns": {
     "school": "ecole",
     "sex": "sexe",

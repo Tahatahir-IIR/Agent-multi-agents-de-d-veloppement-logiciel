@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio multi-agents</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--ok:#1f8a4c;--ko:#c2410c;--line:#e4e4e0;--acc:#4f46e5;--soft:rgba(79,70,229,.1)}
+@media (prefers-color-scheme:dark){:root{--bg:#151517;--card:#1f1f23;--ink:#ececf0;--mute:#9a9aa3;--line:#2e2e34;--ok:#4ade80;--ko:#fb923c;--acc:#818cf8;--soft:rgba(129,140,248,.14)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:28px 16px 48px}
+h1{margin:0 0 4px;font-size:26px} h2{margin:0;font-size:17px}
+.sub{color:var(--mute);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.card[hidden]{display:none}
+.lbl{display:block;font-weight:600;margin-bottom:8px}
+.prompt{display:flex;gap:10px;align-items:stretch}
+textarea{flex:1;resize:vertical;min-height:54px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+textarea:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{cursor:pointer}
+.primary{border:0;border-radius:10px;background:var(--acc);color:#fff;padding:0 24px;font:600 15px system-ui,sans-serif}
+.primary:disabled{opacity:.55;cursor:progress}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:13px system-ui,sans-serif;padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.chip:hover{border-color:var(--acc);color:var(--acc)}
+.chip:disabled{opacity:.5;cursor:default;border-color:var(--line);color:var(--ink)}
+.opts{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--mute)}
+.opts label{display:flex;align-items:center;gap:6px}
+.err{color:var(--ko);font-size:13px;margin:8px 0 0}
+.err:empty{display:none}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.status{font-size:13px;color:var(--mute)}
+.status.ok{color:var(--ok)} .status.ko{color:var(--ko)}
+.pipeline{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.pipeline li{border:1px solid var(--line);border-radius:8px;padding:8px 6px;text-align:center;font-size:12px;color:var(--mute);background:var(--bg);transition:border-color .2s,background .2s}
+.pipeline li b{display:block;font-size:13px;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.pipeline li.run{border-color:var(--acc);background:var(--soft)} .pipeline li.run b{color:var(--acc)}
+.pipeline li.run span::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--acc);animation:pulse 1s infinite alternate}
+.pipeline li.ok b{color:var(--ok)}
+.pipeline li.ko{border-color:var(--ko)} .pipeline li.ko b{color:var(--ko)}
+.pipeline li.skip{opacity:.6}
+@keyframes pulse{from{opacity:.25}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.pipeline li.run span::before{animation:none}}
+@media (max-width:760px){.pipeline{grid-template-columns:repeat(4,1fr)}.prompt{flex-direction:column}.primary{padding:10px}}
+.log{margin:0;max-height:340px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:12.5px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.log .who{font-weight:700}
+.log .detail{color:var(--mute)}
+.result-top{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin-bottom:12px}
+.score{font-size:52px;font-weight:700;color:var(--acc);line-height:1}
+.score small{font-size:20px;color:var(--mute);font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;flex:1;min-width:280px}
+.fact{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.fact span{display:block;font-size:12px;color:var(--mute)}
+.fact b{font-size:15px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:600}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.criteria td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.btn{font:600 13px system-ui,sans-serif;padding:5px 11px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;display:inline-block;white-space:nowrap}
+.btn:hover{border-color:var(--acc);color:var(--acc)}
+.btn:disabled{opacity:.55;cursor:progress}
+.btn.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.stop{color:var(--ko)}
+.link{background:none;border:0;padding:0;color:var(--ink);font:inherit;text-align:left}
+.link:hover{color:var(--acc);text-decoration:underline}
+small{color:var(--mute)}
+.table-wrap{overflow-x:auto}
+.empty{color:var(--mute);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Studio multi-agents</h1>
+  <p class="sub">Décrivez un projet : sept agents conçoivent le site web et son API, puis le testent, l'auditent et le préparent au déploiement.</p>
+
+  <section class="card">
+    <form id="run-form">
+      <label class="lbl" for="request">Quel projet voulez-vous créer ?</label>
+      <div class="prompt">
+        <textarea id="request" rows="2" maxlength="200" placeholder="Ex. : Créer une API de gestion des étudiants"></textarea>
+        <button class="primary" id="run-btn" type="submit">Générer</button>
+      </div>
+      <div class="row">
+        <div class="chips" id="examples"></div>
+        <div class="opts">
+          <label><input type="checkbox" id="sequential"> Mode séquentiel</label>
+          <span>Entrée pour lancer · Maj+Entrée : retour à la ligne</span>
+        </div>
+      </div>
+    </form>
+    <p class="err" id="error" role="alert"></p>
+  </section>
+
+  <section class="card" id="live" hidden>
+    <div class="head">
+      <h2 id="live-title">Génération</h2>
+      <span class="status" id="live-status" aria-live="polite"></span>
+    </div>
+    <ol class="pipeline" id="pipeline"></ol>
+    <pre class="log" id="log"></pre>
+  </section>
+
+  <section class="card" id="result" hidden></section>
+
+  <section class="card">
+    <div class="head"><h2>Projets générés</h2><small>dossier <code>output/</code></small></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Demande</th><th>Site</th><th>Score</th><th>Généré le</th><th>Actions</th></tr></thead>
+        <tbody id="projects"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="no-projects" hidden>Aucun projet pour l'instant : lancez votre première demande ci-dessus.</p>
+  </section>
+</main>
+<script>
+const AGENTS = ["Analyste", "DataScientist", "Architecte", "Développeur", "Testeur", "Sécurité", "DevOps"];
+const COLORS = {
+  Orchestrateur: "var(--mute)", Analyste: "#0891b2", DataScientist: "#0d9488", Architecte: "#c026d3",
+  "Développeur": "#2563eb", Testeur: "#ca8a04", "Sécurité": "#dc2626", DevOps: "#16a34a",
+};
+const STATE_LABEL = { run: "en cours", ok: "terminé", ko: "retour en arrière", skip: "sans objet" };
+const EXAMPLES = [
+  ["Étudiants (dataset + ML)", "Créer une API de gestion des étudiants"],
+  ["Bibliothèque", "Catalogue de bibliothèque pour ouvrages"],
+  ["Boutique", "Application de gestion pour une boutique"],
+  ["Tâches", "Gestion de projet kanban"],
+  ["Employés", "Gérer les salariés de mon entreprise"],
+  ["Sujet libre", "Créer une API de gestion des voitures"],
+];
+
+const $ = (id) => document.getElementById(id);
+const log = $("log");
+let job = null;
+let busy = false;
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  children.flat().forEach((c) => c != null && node.append(c));
+  return node;
+}
+
+async function api(path, body) {
+  const init = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  };
+  const res = await fetch(path, init);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Erreur " + res.status);
+  return data;
+}
+
+const seconds = (s) => s.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " s";
+const pct = (x) => Math.round(x * 1000) / 10 + " %";
+
+function setBusy(value) {
+  busy = value;
+  $("run-btn").disabled = value;
+  $("run-btn").textContent = value ? "Génération…" : "Générer";
+  document.querySelectorAll(".chip").forEach((b) => { b.disabled = value; });
+}
+
+function showError(message) { $("error").textContent = message || ""; }
+
+// --- Suivi en direct ----------------------------------------------------------
+function resetPipeline() {
+  $("pipeline").replaceChildren(...AGENTS.map((a) =>
+    el("li", { id: "ag-" + a }, el("b", { textContent: a }), el("span", { textContent: "en attente" }))));
+}
+
+function setState(agent, state) {
+  const li = document.getElementById("ag-" + agent);
+  if (!li) return;
+  if (state === "run") job.runs[agent] = (job.runs[agent] || 0) + 1;
+  const passes = job.runs[agent] || 0;
+  li.className = state;
+  li.querySelector("span").textContent = STATE_LABEL[state] + (passes > 1 ? " · passe " + passes : "");
+}
+
+function track(who, text) {
+  if (who === "Orchestrateur") {
+    const m = text.match(/délègue (?:en parallèle )?à (.+?)(?: \(avec retours\))?$/);
+    if (m) m[1].split(" + ").forEach((a) => setState(a.trim(), "run"));
+  } else if (text.startsWith("OK")) {
+    setState(who, /ignorée/.test(text) ? "skip" : "ok");
+  } else if (text.startsWith("ÉCHEC")) {
+    setState(who, "ko");
+  }
+}
+
+function addLine(line) {
+  const m = line.match(/^\[\s*([^\]]+?)\s*\]\s?(.*)$/);
+  if (m) {
+    track(m[1], m[2]);
+    const who = el("span", { className: "who", textContent: m[1] });
+    who.style.color = COLORS[m[1]] || "inherit";
+    log.append(el("div", {}, who, " " + m[2]));
+  } else {
+    log.append(el("div", { className: /^\s/.test(line) ? "detail" : "", textContent: line || " " }));
+  }
+}
+
+function watch(id) {
+  job = { id, next: 0, runs: {} };
+  setBusy(true);
+  log.replaceChildren();
+  resetPipeline();
+  $("live").hidden = false;
+  $("result").hidden = true;
+  $("live-status").className = "status";
+  $("live-status").textContent = "Démarrage…";
+  $("live").scrollIntoView({ behavior: "smooth", block: "start" });
+  poll();
+}
+
+async function poll() {
+  const current = job;
+  let state;
+  try {
+    state = await api(`/api/jobs/${current.id}?since=${current.next}`);
+  } catch (e) {
+    $("live-status").textContent = "Connexion au studio perdue, nouvel essai…";
+    setTimeout(poll, 1500);
+    return;
+  }
+  if (current !== job) return;
+  $("live-title").textContent = "« " + state.request + " »";
+  const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  state.lines.forEach(addLine);
+  current.next = state.next;
+  if (stick) log.scrollTop = log.scrollHeight;
+
+  const status = $("live-status");
+  if (state.status === "running") {
+    status.textContent = "En cours · " + seconds(state.elapsed);
+    setTimeout(poll, 400);
+    return;
+  }
+  setBusy(false);
+  if (state.status === "done") {
+    status.className = "status ok";
+    status.textContent = "Terminé en " + seconds(state.elapsed);
+    renderResult(state.project);
+  } else {
+    status.className = "status ko";
+    status.textContent = "Échec de la génération : voir le journal";
+  }
+  refreshProjects();
+}
+
+// --- Résultats et projets -------------------------------------------------------
+function actions(p) {
+  const box = el("div", { className: "actions" });
+  if (p.has_report) {
+    box.append(el("a", { className: "btn", href: `/output/${p.slug}/rapport.html`, target: "_blank", rel: "noopener", textContent: "Rapport" }));
+  }
+  if (p.port) {
+    const base = `http://127.0.0.1:${p.port}`;
+    box.append(
+      el("a", { className: "btn go", href: base + "/", target: "_blank", rel: "noopener", textContent: `Ouvrir le site (:${p.port})` }),
+      el("a", { className: "btn", href: base + "/admin", target: "_blank", rel: "noopener", textContent: "Admin" }),
+      el("button", { type: "button", className: "btn stop", textContent: "Arrêter", onclick: (e) => toggleApp(p.slug, "stop", e.currentTarget) }),
+    );
+    if (p.admin_token) {
+      box.append(el("button", { type: "button", className: "btn", title: "Jeton demandé par l'administration pour voir les commandes",
+        textContent: "Copier le jeton admin", onclick: (e) => copyToken(p.admin_token, e.currentTarget) }));
+    }
+  } else {
+    box.append(el("button", { type: "button", className: "btn", textContent: "Lancer le site", onclick: (e) => toggleApp(p.slug, "start", e.currentTarget) }));
+  }
+  return box;
+}
+
+async function toggleApp(slug, action, button) {
+  button.disabled = true;
+  button.textContent = action === "start" ? "Démarrage…" : "Arrêt…";
+  showError("");
+  try {
+    const r = await api(`/api/projects/${slug}/${action}`, {});
+    if (r.port) window.open(`http://127.0.0.1:${r.port}/`, "_blank", "noopener");
+  } catch (e) {
+    showError(e.message);
+  }
+  refreshProjects();
+}
+
+async function copyToken(token, button) {
+  try {
+    await navigator.clipboard.writeText(token);
+    button.textContent = "Jeton copié";
+  } catch (e) {
+    button.textContent = "Jeton : " + token;
+  }
+}
+
+function renderResult(p) {
+  if (!p) return;
+  const facts = [
+    ["Site web", p.site ? `${p.site.title} (${p.site.kind})` : "—"],
+    ["Entité", `${p.entity} → /${p.resource}`],
+    ["Détection", p.method],
+    ["Endpoints REST", p.endpoints],
+    ["Tests", `${p.tests[0]}/${p.tests[1]} réussis`],
+    ["Sécurité", `${p.security[0]}/${p.security[1]} contrôles`],
+  ];
+  if (p.ml) facts.push(["Modèle ML", `R² ${p.ml.r2.toFixed(2)} · ${pct(p.ml.accuracy)}`]);
+  const box = $("result");
+  box.dataset.slug = p.slug;
+  box.replaceChildren(
+    el("div", { className: "head" }, el("h2", { textContent: "Résultat : « " + p.request + " »" }), actions(p)),
+    el("div", { className: "result-top" },
+      el("div", {},
+        el("div", { className: "score" }, String(p.score), el("small", { textContent: "/100" })),
+        el("p", { className: "status", textContent: `${p.steps} étapes · ${p.reworks} retour${p.reworks > 1 ? "s" : ""} en arrière` })),
+      el("div", { className: "facts" }, facts.map(([k, v]) =>
+        el("div", { className: "fact" }, el("span", { textContent: k }), el("b", { textContent: String(v) }))))),
+    el("table", { className: "criteria" }, el("tbody", {}, Object.entries(p.criteria).map(([k, v]) =>
+      el("tr", {}, el("td", { textContent: k }), el("td", { textContent: String(v) }))))),
+  );
+  box.hidden = false;
+}
+
+function projectRow(p) {
+  const open = () => { renderResult(p); $("result").scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const date = new Date(p.modified * 1000).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+  return el("tr", {},
+    el("td", {}, el("button", { type: "button", className: "link", textContent: p.request, title: "Voir le résultat", onclick: open })),
+    el("td", {}, p.site ? p.site.kind : el("code", { textContent: "/" + p.resource })),
+    el("td", { className: "num" }, el("b", { textContent: String(p.score) }), "/100"),
+    el("td", { className: "num", textContent: date }),
+    el("td", {}, actions(p)));
+}
+
+async function refreshProjects() {
+  const data = await api("/api/projects");
+  $("projects").replaceChildren(...data.projects.map(projectRow));
+  $("no-projects").hidden = data.projects.length > 0;
+  const shown = data.projects.find((p) => p.slug === $("result").dataset.slug);
+  if (shown && !$("result").hidden) renderResult(shown);
+  return data;
+}
+
+// --- Saisie -------------------------------------------------------------------
+$("examples").replaceChildren(...EXAMPLES.map(([label, text]) =>
+  el("button", { type: "button", className: "chip", textContent: label, title: text,
+    onclick: () => { $("request").value = text; $("request").focus(); } })));
+
+$("request").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    $("run-form").requestSubmit();
+  }
+});
+
+$("run-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (busy) return;
+  const request = $("request").value.trim();
+  showError("");
+  if (!request) { showError("Décrivez d'abord le projet à créer."); return; }
+  setBusy(true);
+  try {
+    const r = await api("/api/run", { request, sequential: $("sequential").checked });
+    watch(r.job);
+  } catch (err) {
+    showError(err.message);
+    setBusy(false);
+  }
+});
+
+refreshProjects()
+  .then((data) => { if (data.running_job) watch(data.running_job); })
+  .catch((e) => showError("Studio injoignable : " + e.message));
+</script>
+</body>
+</html>
