@@ -13,8 +13,21 @@ def main():
     os.system("")  # active les couleurs ANSI sous Windows
     sys.stdout.reconfigure(encoding="utf-8")
     args = sys.argv[1:]
-    sequential = "--sequential" in args
-    request_args = [a for a in args if a != "--sequential"]
+    sequential = False
+    design_id = None
+    request_args = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--sequential":
+            sequential = True
+        elif args[i] == "--design" and i + 1 < len(args):
+            design_id = args[i + 1]
+            i += 1
+        elif args[i].startswith("--design="):
+            design_id = args[i].split("=", 1)[1]
+        else:
+            request_args.append(args[i])
+        i += 1
     request = " ".join(request_args) or "Créer une API de gestion des étudiants"
 
     workdir = Path("output") / (slug(request) or "projet")
@@ -22,6 +35,8 @@ def main():
     workdir.mkdir(parents=True)
 
     memory = SharedMemory(request, workdir)
+    if design_id:
+        memory.put("requested_design", design_id)
     if sequential:
         stages = [Analyst(), DataScientist(), Architect(), Developer(), Tester(), Security(), DevOps()]
     else:

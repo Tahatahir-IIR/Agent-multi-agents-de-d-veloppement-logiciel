@@ -83,7 +83,12 @@ def project_summary(name: str, port: int | None = None) -> dict | None:
         "ml": {"r2": metrics["regression"]["r2"], "accuracy": metrics["classification"]["accuracy"]} if metrics else None,
         "modified": modified,
         "has_report": (OUTPUT / name / "rapport.html").is_file(),
-        "site": {"kind": site.get("kind"), "title": site.get("title"), "orders": bool(site.get("features", {}).get("cart"))}
+        "site": {
+            "kind": site.get("kind"),
+            "title": site.get("title"),
+            "orders": bool(site.get("features", {}).get("cart")),
+            "design": site.get("design"),
+        }
         if (site := (art.get("architecture") or {}).get("website")) else None,
         "port": port,
     }
@@ -92,8 +97,8 @@ def project_summary(name: str, port: int | None = None) -> dict | None:
 class Job:
     """Une exécution de main.py et les lignes de console qu'elle a produites."""
 
-    def __init__(self, job_id: int, request: str, sequential: bool):
-        self.id, self.request, self.sequential = job_id, request, sequential
+    def __init__(self, job_id: int, request: str, sequential: bool, design: str | None = None):
+        self.id, self.request, self.sequential, self.design = job_id, request, sequential, design
         self.slug = slug(request) or "projet"  # même dossier que main.py
         self.lines: list[str] = []
         self.status = "running"  # running | done | error
@@ -111,11 +116,11 @@ class Studio:
         self.apps: dict[str, tuple[subprocess.Popen, int, str]] = {}  # projet -> (processus, port, jeton admin)
 
     # --- Génération -----------------------------------------------------------
-    def start_job(self, request: str, sequential: bool) -> Job:
+    def start_job(self, request: str, sequential: bool, design: str | None = None) -> Job:
         with self.lock:
             if self.current and self.current.status == "running":
                 raise RuntimeError("Une génération est déjà en cours")
-            job = Job(len(self.jobs) + 1, request, sequential)
+            job = Job(len(self.jobs) + 1, request, sequential, design)
             self.jobs[job.id] = job
             self.current = job
         threading.Thread(target=self._run, args=(job,), daemon=True).start()
@@ -125,7 +130,12 @@ class Studio:
         # Sous Windows, une API générée encore lancée verrouille son data.db
         # et empêcherait main.py de régénérer le dossier.
         self.stop_app(job.slug)
-        cmd = [sys.executable, "-u", "main.py", *(["--sequential"] if job.sequential else []), job.request]
+        cmd = [
+            sys.executable, "-u", "main.py",
+            *(["--sequential"] if job.sequential else []),
+            *(["--design", job.design] if job.design else []),
+            job.request,
+        ]
         try:
             job.proc = subprocess.Popen(
                 cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -307,8 +317,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": "Décrivez le projet à créer"})
             if len(request) > MAX_REQUEST:
                 return self._send(400, {"error": f"Demande trop longue ({MAX_REQUEST} caractères au plus)"})
+            design = data.get("design")
+            if design is not None and (not isinstance(design, str) or (design != "auto" and not SLUG.fullmatch(design))):
+                return self._send(400, {"error": "Identifiant de design invalide"})
             try:
-                job = self.studio.start_job(request, data.get("sequential") is True)
+                job = self.studio.start_job(request, data.get("sequential") is True, None if design in (None, "", "auto") else design)
             except RuntimeError as exc:
                 return self._send(409, {"error": str(exc)})
             return self._send(202, {"job": job.id, "slug": job.slug})

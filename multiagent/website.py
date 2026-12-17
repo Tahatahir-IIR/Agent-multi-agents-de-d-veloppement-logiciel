@@ -6,6 +6,9 @@ la transmet telle quelle au moteur JavaScript du site (site.js) et écrit seed_r
 from __future__ import annotations
 
 import unicodedata
+from pathlib import Path
+
+from .designs import pick_design
 
 # Libellés lisibles des champs (les autres sont déduits du nom : « note_t1 » → « Note t1 »).
 LABELS = {
@@ -92,9 +95,15 @@ def _sort_option(key: str, names: list[str], price: str | None) -> dict | None:
     return {"field": field, "dir": direction, "label": text}
 
 
-def design_website(requirements: dict, ml: dict | None) -> dict:
+def design_website(
+    requirements: dict,
+    ml: dict | None,
+    design_id: str | None = None,
+    output_dir: Path | None = None,
+) -> dict:
     """Spécification du site public : sert de contrat entre l'Architecte et le moteur site.js."""
     entity, resource, fields = requirements["entity"], requirements["resource"], requirements["fields"]
+    chosen_design = pick_design(design_id, output_dir=output_dir)
     names = [f["name"] for f in fields]
     by_name = {f["name"]: f for f in fields}
     text_fields = [f["name"] for f in fields if f["type"] == "str" and "choices" not in f]
@@ -151,6 +160,7 @@ def design_website(requirements: dict, ml: dict | None) -> dict:
         },
         "ml": {"features": ml["feature_fields"], "sample": ml["sample_input"], "target": ml["target"]} if ml else None,
     }
+    spec["design"] = chosen_design.metadata()
     spec["pages"] = ["/", "/admin"]
     return spec
 

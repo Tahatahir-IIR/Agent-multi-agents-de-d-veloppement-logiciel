@@ -275,7 +275,11 @@ class Architect(Agent):
         ]
         files = ["app.py", "site/index.html", "site/admin.html", "site/style.css", "site/site.js", "site/admin.js",
                  "tests/test_api.py", "Dockerfile", "docker-compose.yml", ".github/workflows/ci.yml"]
-        site = website.design_website(r, ml)
+        site = website.design_website(
+            r, ml,
+            design_id=memory.get("requested_design"),
+            output_dir=memory.workdir.parent,
+        )
         layers.insert(0, f"Site web « {site['kind']} » (HTML/CSS/JS statiques, sans script en ligne)")
         endpoints.insert(0, ["GET", "/admin", "Administration du site"])
         endpoints.insert(0, ["GET", "/", f"Site web : {site['title']}"])
@@ -360,22 +364,9 @@ class Developer(Agent):
     @staticmethod
     def write_site(workdir: Path, requirements: dict, site: dict) -> int:
         """Écrit le site (pages, style, scripts) et les données de démonstration ; retourne le nombre de fichiers."""
-        def as_json(data):  # sûr dans un bloc <script> : « </script> » ne peut pas y apparaître
-            return json.dumps(data, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+        from .designs import render_site_files
 
-        def fill(page, spec):
-            return (page.replace("__TITLE__", html.escape(site["title"])).replace("__TAGLINE__", html.escape(site["tagline"]))
-                    .replace("__KIND__", site["kind"]).replace("__RESOURCE__", site["resource"]).replace("__SPEC__", as_json(spec)))
-
-        admin = {key: site[key] for key in ("title", "resource", "price", "value_labels", "ml")}
-        admin.update(fields=site["form"], orders=site["features"]["cart"])
-        files = {
-            "index.html": fill(S.SITE_INDEX, site),
-            "admin.html": fill(S.ADMIN_HTML, admin),
-            "style.css": S.STYLE_CSS,
-            "site.js": S.SITE_JS,
-            "admin.js": S.ADMIN_JS,
-        }
+        files = render_site_files(site)
         site_dir = workdir / "site"
         site_dir.mkdir(exist_ok=True)
         for name, content in files.items():
