@@ -236,6 +236,13 @@ VALIDATION_NONE = '''def validate(data):
 VALIDATION_FULL = '''EMAIL_RE = re.compile(r"^[^@\\s]+@[^@\\s]+\\.[a-zA-Z]{2,}$")
 
 
+def valid_date(value):
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d") == value
+    except ValueError:
+        return False
+
+
 def validate(data):
     """Validation des entrées selon la spécification de l'analyste."""
     errors = []
@@ -259,6 +266,8 @@ def validate(data):
             errors.append(f"'{f['name']}' doit valoir l'une de : {f['choices']}")
         elif f["type"] == "email" and not EMAIL_RE.match(value):
             errors.append(f"'{f['name']}' n'est pas un email valide")
+        elif f["type"] == "date" and not valid_date(value):
+            errors.append(f"'{f['name']}' doit être une date au format AAAA-MM-JJ")
     return errors'''
 
 BODY_LIMIT = "MAX_BODY = 10_000  # octets — protection contre les requêtes surdimensionnées (DoS)"
@@ -490,6 +499,7 @@ VALID = __VALID__
 INVALID_EMAIL = __INVALID_EMAIL__
 MISSING_FIELD = __MISSING_FIELD__
 OUT_OF_RANGE = __OUT_OF_RANGE__
+INVALID_DATE = __INVALID_DATE__
 DATASET_ROWS = __DATASET_ROWS__  # vrais enregistrements issus du dataset (vide si aucun dataset)
 ML_SAMPLE = __ML_SAMPLE__
 ML_INVALID = __ML_INVALID__
@@ -559,6 +569,10 @@ class ApiTest(unittest.TestCase):
     @unittest.skipUnless(OUT_OF_RANGE, "aucun champ numérique borné")
     def test_out_of_range_400(self):
         self.assertEqual(self.call("POST", body=OUT_OF_RANGE)[0], 400)
+
+    @unittest.skipUnless(INVALID_DATE, "aucun champ date")
+    def test_invalid_date_400(self):
+        self.assertEqual(self.call("POST", body=INVALID_DATE)[0], 400)
 
     # --- Données réelles ---
     @unittest.skipUnless(DATASET_ROWS, "aucun dataset")

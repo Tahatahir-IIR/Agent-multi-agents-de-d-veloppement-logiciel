@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import unicodedata
 
+from . import knowledge as K
+
 # Libellés lisibles des champs (les autres sont déduits du nom : « note_t1 » → « Note t1 »).
 LABELS = {
     "nom": "Nom", "prenom": "Prénom", "email": "Email", "age": "Âge", "filiere": "Filière",
@@ -17,6 +19,13 @@ LABELS = {
     "ecole": "École", "sexe": "Sexe", "milieu": "Milieu", "temps_etude": "Temps d'étude",
     "echecs": "Échecs", "vise_etudes_sup": "Études supérieures", "absences": "Absences",
     "note_t1": "Note T1", "note_t2": "Note T2", "note_finale": "Note finale",
+    # Sujets du catalogue (knowledge.CATALOG) et mini-jeux
+    "modele": "Modèle", "kilometrage": "Kilométrage", "realisateur": "Réalisateur", "duree_min": "Durée (min)",
+    "temps_min": "Temps (min)", "difficulte": "Difficulté", "categorie": "Catégorie", "telephone": "Téléphone",
+    "surface_m2": "Surface (m²)", "pieces": "Pièces", "type_bien": "Type", "type_chambre": "Type",
+    "capacite": "Capacité", "numero": "Numéro", "libelle": "Libellé", "montant_centimes": "Montant",
+    "duree_heures": "Durée (h)", "date_inscription": "Inscription", "espece": "Espèce", "adopte": "Adopté",
+    "quantite": "Quantité", "etat": "État", "joueur": "Joueur", "jeu": "Jeu", "points": "Points",
 }
 
 VALUE_LABELS = {
@@ -31,7 +40,8 @@ ENTITY_LABELS = {
     "tache": ("tâche", "tâches"), "employe": ("employé", "employés"),
 }
 
-# Un type de site par domaine connu ; les autres entités reçoivent un site « liste ».
+# Un type de site par domaine connu ; les sujets du catalogue apportent le leur (knowledge.CATALOG),
+# les autres entités reçoivent un site « liste ».
 KINDS = {
     "produit": {
         "kind": "boutique", "layout": "grid", "title": "Boutique en ligne",
@@ -75,10 +85,10 @@ SORT_LABELS = {
 
 
 def label(name: str) -> str:
-    return LABELS.get(name) or name.replace("_", " ").capitalize()
+    return LABELS.get(name) or name.removesuffix("_centimes").replace("_", " ").capitalize()
 
 
-def _sort_option(key: str, names: list[str], price: str | None) -> dict | None:
+def _sort_option(key: str, by_name: dict, price: str | None) -> dict | None:
     """« prix_asc » → tri par prix croissant, « nom » → ordre alphabétique, etc."""
     if key in ("prix_asc", "prix_desc"):
         if not price:
@@ -86,10 +96,25 @@ def _sort_option(key: str, names: list[str], price: str | None) -> dict | None:
         asc = key.endswith("_asc")
         return {"field": price, "dir": "asc" if asc else "desc", "label": "Prix croissant" if asc else "Prix décroissant"}
     field, _, direction = key.rpartition("_") if key.endswith(("_asc", "_desc")) else (key, "", "asc")
-    if field not in names:
+    if field not in by_name:
         return None
-    text = SORT_LABELS.get(key) or f"{label(field)} ({'A → Z' if direction == 'asc' else 'Z → A'})"
-    return {"field": field, "dir": direction, "label": text}
+    asc, name = direction == "asc", by_name[field].get("label") or label(field)
+    order = {"int": "croissant" if asc else "décroissant",
+             "date": "du plus ancien" if asc else "du plus récent"}.get(by_name[field]["type"], "A → Z" if asc else "Z → A")
+    return {"field": field, "dir": direction, "label": SORT_LABELS.get(key) or f"{name} ({order})"}
+
+
+def base_design(entity: str, resource: str | None = None, game: bool = False) -> dict:
+    """Conception de départ du site : mini-jeux, domaine connu, sujet du catalogue ou liste générique."""
+    if game:
+        return K.GAME_SITE
+    if entity in KINDS:
+        return KINDS[entity]
+    if entity in K.CATALOG:
+        return K.CATALOG[entity]["site"]
+    name = (resource or entity).replace("_", " ")
+    return {"kind": "liste", "layout": "grid", "title": name.capitalize(),
+            "tagline": f"Consultez, recherchez et ajoutez des {name}.", "create": True}
 
 
 def design_website(requirements: dict, ml: dict | None) -> dict:
@@ -98,27 +123,37 @@ def design_website(requirements: dict, ml: dict | None) -> dict:
     names = [f["name"] for f in fields]
     by_name = {f["name"]: f for f in fields}
     text_fields = [f["name"] for f in fields if f["type"] == "str" and "choices" not in f]
-    base = KINDS.get(entity, {
-        "kind": "liste", "layout": "grid", "title": resource.replace("_", " ").capitalize(),
-        "tagline": f"Consultez, recherchez et ajoutez des {resource.replace('_', ' ')}.", "create": True,
-    })
+    game = requirements.get("game")
+    custom = requirements.get("label")  # entité libre : nom tel que l'utilisateur l'a écrit (accents compris)
+    base = base_design(entity, custom[1] if custom else resource, bool(game))
+
+    def text(f):
+        return f.get("label") or label(f["name"])
 
     def keep(candidates):
         return [n for n in candidates if n in names]
 
     title = keep(base.get("title_fields", [])) or text_fields[:1] or names[:1]
-    price = next((n for n in names if n.startswith("prix")), None)
-    group = base.get("group") if base.get("group") in names and by_name[base["group"]].get("choices") else None
-    layout = "grid" if base["layout"] == "board" and not group else base["layout"]
+    price = next((n for n in names if n.startswith("prix")), None) or next((n for n in names if n.endswith("_centimes")), None)
+    wanted = base.get("group") or ("statut" if base["kind"] == "liste" else None)  # entité libre avec statut : kanban
+    group = wanted if wanted in names and by_name[wanted].get("choices") else None
+    layout = "board" if group else "grid" if base["layout"] == "board" else base["layout"]
     private = keep(base.get("private", []))
     used = set(title) | {base.get("subtitle"), base.get("badge"), price, group} | set(private)
     meta = keep(base.get("meta", [])) if base["kind"] != "liste" else [
         n for n in names if n not in used and by_name[n]["type"] != "email"][:3]
     columns = keep(base.get("columns", [])) or [n for n in names if n not in title and n not in private][:6]
+    if base["kind"] != "liste":
+        # Champs ajoutés par la demande à un sujet connu (ils portent leur libellé) : visibles sur les fiches.
+        extra = [f["name"] for f in fields if "label" in f and f["name"] not in used]
+        meta = (meta + [n for n in extra if n not in meta])[:4]
+        if base.get("columns"):
+            columns = (columns + [n for n in extra if n not in columns])[:7]
     filters = keep(base.get("filters", [])) or [n for n in names if by_name[n].get("choices") and n != group][:3]
-    sort = [s for key in base.get("sort", [title[0]]) if (s := _sort_option(key, names, price))]
+    sort = [s for key in base.get("sort", [title[0]]) if (s := _sort_option(key, by_name, price))]
     target = (requirements.get("dataset") or {}).get("target")
-    singular, plural = ENTITY_LABELS.get(entity, (entity.replace("_", " "), resource.replace("_", " ")))
+    singular, plural = (ENTITY_LABELS.get(entity) or K.entity_label(entity) or custom
+                        or (entity.replace("_", " "), resource.replace("_", " ")))
 
     spec = {
         "kind": base["kind"],
@@ -127,14 +162,22 @@ def design_website(requirements: dict, ml: dict | None) -> dict:
         "tagline": base["tagline"],
         "resource": resource,
         "entity_label": [singular, plural],
-        "fields": [dict(f, label=label(f["name"])) for f in fields if f["name"] not in private],
-        "form": [dict(f, label=label(f["name"]), **({"hint": "en centimes"} if f["name"] == price else {})) for f in fields],
+        "fields": [dict(f, label=text(f)) for f in fields if f["name"] not in private],
+        "form": [dict(f, label=text(f), **({"hint": "en centimes"} if f["name"].endswith("_centimes") else {})) for f in fields],
         "title_fields": title,
         "subtitle": base.get("subtitle") if base.get("subtitle") in names else None,
         "badge": base.get("badge") if base.get("badge") in names else None,
         "badge_prefix": base.get("badge_prefix", ""),
         "meta": meta,
         "price": price,
+        "price_stat": base.get("price_stat", "min"),  # tuile du bandeau : prix le plus bas ou total
+        "best": "points" if game else None,
+        "icon": base.get("icon"),
+        "eyebrow": base.get("eyebrow"),
+        "section": base.get("section"),
+        "visual": base.get("visual"),
+        "title_label": base.get("title_label"),
+        "game": game,
         "group": group,
         "columns": columns,
         "search": keep(base.get("search", [])) or text_fields[:3],
@@ -148,6 +191,7 @@ def design_website(requirements: dict, ml: dict | None) -> dict:
             "create": bool(base.get("create")),
             "move": group is not None,
             "predict": bool(ml),
+            "game": bool(game),
         },
         "ml": {"features": ml["feature_fields"], "sample": ml["sample_input"], "target": ml["target"]} if ml else None,
     }
@@ -224,8 +268,9 @@ def seed_rows(requirements: dict) -> list[dict]:
             identity = {"nom": nom, "prenom": prenom, "email": f"{_ascii(prenom)}.{_ascii(nom)}{i}@example.org"}
             rows.append({k: v for k, v in {**identity, **sample}.items() if k in names})
         return rows
-    demo = DEMO_ROWS.get(requirements["entity"], [])
-    required = {f["name"] for f in requirements["fields"] if f["required"]}
-    if demo and required <= set(demo[0]) and set(demo[0]) <= names:
-        return [dict(row) for row in demo]
-    return []
+    if requirements.get("game"):
+        return [dict(row) for row in K.GAME_ROWS]
+    entity = requirements["entity"]
+    known = DEMO_ROWS.get(entity) or K.CATALOG.get(entity, {}).get("rows") or []
+    # Sujet connu : ses lignes, complétées si la demande ajoute un champ obligatoire. Sujet libre : lignes d'exemple.
+    return K.demo_rows(entity, requirements["fields"], known, noun=(requirements.get("label") or [None])[0])

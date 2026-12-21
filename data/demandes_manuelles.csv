@@ -1,0 +1,56 @@
+texte,classe
+Créer une API de gestion des étudiants,etudiant
+Application pour suivre les notes et absences des élèves,etudiant
+Plateforme universitaire de scolarité et examens,etudiant
+"Suivi académique des lycéens, bulletins et filières",etudiant
+API pour consulter le dossier étudiant et ses résultats,etudiant
+Prédire la réussite scolaire et la note finale d'un élève,etudiant
+Gestion des inscriptions à l'université et campus,etudiant
+Student performance tracker with grades and GPA,etudiant
+Système de gestion des cours et des apprenants,etudiant
+Base de données des étudiants d'une école d'ingénieurs,etudiant
+Enregistrer les absences et moyennes trimestrielles,etudiant
+Créer une API de gestion des livres,livre
+Catalogue de bibliothèque pour gérer des ouvrages,livre
+Application de médiathèque avec auteurs et ISBN,livre
+"Suivi des lectures, romans et emprunts de bibliothèque",livre
+Base documentaire de livres anciens et éditeurs,livre
+Library books management API with author and year,livre
+Librairie en ligne : référencer les parutions et romans,livre
+Inventaire des ouvrages disponibles en salle de lecture,livre
+Gérer une collection personnelle de livres et bandes dessinées,livre
+Registre des publications littéraires et bibliographies,livre
+API pour cataloguer des livres par titre et auteur,livre
+Créer une API de gestion des produits,produit
+Boutique e-commerce pour vendre des articles,produit
+"Gestion d'inventaire, stock et prix du catalogue",produit
+Suivi des marchandises et fournisseurs en entrepôt,produit
+Catalogue commercial avec tarifs en centimes et références,produit
+Store inventory and product pricing microservice,produit
+Plateforme de vente en ligne pour articles et promotions,produit
+Gérer le réapprovisionnement et les stocks d'un magasin,produit
+API e-commerce des articles en rayon et fiches produit,produit
+Suivi des commandes fournisseurs et prix unitaires,produit
+Inventaire des produits vendus en boutique,produit
+Créer une API de gestion des tâches,tache
+Application todo list et suivi de projet kanban,tache
+"Gestionnaire de tickets, priorités et deadlines",tache
+Suivi d'avancement des sprints et backlog d'équipe,tache
+Planificateur de tâches quotidiennes et échéances,tache
+Task manager API with priorities and status,tache
+Outil de suivi des incidents et tickets de support,tache
+Tableau de bord des actions à réaliser et jalons,tache
+Organiser les tâches d'un projet agile par statut,tache
+Liste des choses à faire avec date limite,tache
+Suivi des livrables et tickets techniques,tache
+Créer une API de gestion des employés,employe
+Annuaire du personnel et gestion des ressources humaines,employe
+"Suivi des salariés, postes et départements RH",employe
+Plateforme RH pour gérer l'équipe et les salaires,employe
+Registre des collaborateurs et contrats de travail,employe
+Staff directory and employee HR management API,employe
+Gérer les effectifs de l'entreprise et les services,employe
+"Fiche salarié : poste, salaire et département",employe
+Administration du personnel et organigramme interne,employe
+Base des employés et managers d'une société,employe
+Suivi des embauches et collaborateurs par équipe,employe

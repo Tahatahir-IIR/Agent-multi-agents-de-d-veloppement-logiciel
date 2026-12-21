@@ -37,11 +37,12 @@ class Message:
 
 @dataclass
 class AgentResult:
-    """Résultat d'un agent : soit OK (on passe au suivant), soit REWORK vers un agent cible."""
+    """Résultat d'un agent : OK (on passe au suivant), REWORK vers un agent cible, ou arrêt du pipeline."""
     ok: bool
     summary: str
     rework_to: str | None = None
     issues: list[str] = field(default_factory=list)
+    stop: bool = False  # demande hors périmètre : rien ne sert de poursuivre
 
 
 # --- Mémoire partagée (blackboard) --------------------------------------------
@@ -125,12 +126,20 @@ class Orchestrator:
             "issues": result.issues, "rework_to": result.rework_to,
             "duration": round(duration, 3), "parallel": parallel,
         }
+        if result.stop:
+            entry["stop"] = True
         if group_id is not None:
             entry["parallel_group"] = group_id
         timeline.append(entry)
         if result.ok:
             memory.post(Message(agent.name, self.name, "RESULT", result.summary))
             say(agent.name, f"OK : {result.summary}")
+        elif result.stop:
+            memory.post(Message(agent.name, self.name, "INFO", result.summary, {"issues": result.issues}))
+            with _PRINT_LOCK:
+                print(f"{COLORS.get(agent.name, '')}{BOLD}[{agent.name:^13}]{RESET} ARRÊT : {result.summary}")
+                for issue in result.issues:
+                    print(f"{' ' * 16}• {issue}")
         else:
             target = result.rework_to
             memory.post(Message(agent.name, target, "REWORK", result.summary, {"issues": result.issues}))
@@ -143,6 +152,7 @@ class Orchestrator:
         say(self.name, f"{BOLD}Demande reçue :{RESET} « {memory.request} »")
         i, steps, reworks, parallel_group_id = 0, 0, 0, 0
         timeline = []
+        stopped = None
         parallel_stats = {"groups": 0, "wall_time": 0.0, "sequential_time": 0.0, "time_saved": 0.0}
 
         while i < len(self.stages) and steps < self.max_steps:
@@ -156,6 +166,9 @@ class Orchestrator:
                 self._record_outcome(memory, timeline, agent, result, duration, step_num, parallel=False)
                 if result.ok:
                     i += 1
+                elif result.stop:
+                    stopped = {"agent": agent.name, "summary": result.summary, "issues": result.issues}
+                    break
                 else:
                     reworks += 1
                     memory.add_feedback(result.rework_to, result.issues)
@@ -194,12 +207,14 @@ class Orchestrator:
         for key in ("wall_time", "sequential_time", "time_saved"):
             parallel_stats[key] = round(parallel_stats[key], 3)
 
-        quality = self.evaluate(memory, reworks)
+        # Pipeline arrêté : aucun livrable, donc aucun score (un 0/100 laisserait croire à un projet raté).
+        quality = {"criteria": {}, "score": None} if stopped else self.evaluate(memory, reworks)
         memory.put("quality", quality)
         memory.put("timeline", timeline)
         memory.put("parallel_stats", parallel_stats)
         memory.save()
-        return {"timeline": timeline, "quality": quality, "steps": steps, "reworks": reworks, "parallel_stats": parallel_stats}
+        return {"timeline": timeline, "quality": quality, "steps": steps, "reworks": reworks,
+                "parallel_stats": parallel_stats, "stopped": stopped}
 
     @staticmethod
     def evaluate(memory: SharedMemory, reworks: int) -> dict:

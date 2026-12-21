@@ -10,17 +10,17 @@ import sys
 import unicodedata
 from pathlib import Path
 
+from . import knowledge as K
 from . import site_templates as S
 from . import templates as T
 from . import website
 from .core import Agent, AgentResult, SharedMemory, say
 from .models import (
     DOMAIN_PLURALS,
-    DOMAIN_SYNONYMS,
-    GENERIC_WORDS,
     TabularMLModel,
     build_domain_classifier,
     build_feedback_classifier,
+    evaluation_summary,
 )
 
 # Connaissance métier de l'analyste : champs typiques par entité.
@@ -112,44 +112,74 @@ class Analyst(Agent):
     def __init__(self):
         self.domain_classifier = build_domain_classifier()
 
-    @staticmethod
-    def extract_noun(request: str) -> tuple[str, str]:
-        """Nom qui suit « gestion » (articles ignorés) et son expression de deux mots, ou ("", "")."""
-        _, found, tail = f"_{slug(request)}_".partition("_gestion_")
-        words = [w for w in tail.split("_") if w and w not in GENERIC_WORDS and not w.isdigit()] if found else []
-        return (words[0], "_".join(words[:2])) if words else ("", "")
-
     def identify(self, request: str) -> tuple[str, str, str, str, float]:
-        """Retourne (entité, ressource, méthode, domaine prédit, confiance)."""
-        pred_domain, conf = self.domain_classifier.predict(request)
-        noun, phrase = self.extract_noun(request)
-        singular = noun[:-1] if noun.endswith("s") and len(noun) > 1 else noun
-        mapped = DOMAIN_SYNONYMS.get(phrase) or DOMAIN_SYNONYMS.get(singular, singular)
-        if noun and (mapped in DOMAIN_FIELDS or (DATA_DIR / f"{DOMAIN_PLURALS.get(mapped, noun)}.json").exists()):
-            return mapped, DOMAIN_PLURALS.get(mapped, noun), "NLP + extraction", pred_domain, conf
-        if noun:
-            # « gestion des voitures » nomme l'entité ; « gestion d'une bibliothèque » décrit un domaine.
-            classes = self.domain_classifier.word_classes(noun) if noun == singular else set()
-            if pred_domain in classes:
-                return pred_domain, DOMAIN_PLURALS[pred_domain], "modèle NLP", pred_domain, conf
-            if len(classes) == 1:  # le nom lui-même est plus fiable que la phrase entière
-                domain = next(iter(classes))
-                return domain, DOMAIN_PLURALS[domain], "vocabulaire du domaine", pred_domain, conf
-            return singular, noun, "extraction libre", pred_domain, conf
-        support = self.domain_classifier.evidence(request)
-        if conf >= 0.35 and pred_domain in support:
-            return pred_domain, DOMAIN_PLURALS[pred_domain], "modèle NLP", pred_domain, conf
-        if len(support) == 1:  # un mot propre à un seul domaine l'emporte sur la phrase entière
-            domain = next(iter(support))
-            return domain, DOMAIN_PLURALS[domain], "vocabulaire du domaine", pred_domain, conf
-        return "ressource", "ressources", "défaut", pred_domain, conf
+        """Retourne (entité, ressource, méthode, classe prédite, confiance)."""
+        return self.understand(request)[:5]
+
+    def understand(self, request: str) -> tuple[str, str, str, str, float, list[dict]]:
+        """identify() + les champs que la demande décrit (« … avec marque, modèle et prix »).
+
+        Le sujet est décidé par le modèle NLP entraîné sur data/demandes.csv (22 classes). Quand il
+        s'abstient (aucun mot appris dans la demande), le nom de la collection est repris tel quel.
+        """
+        described, head = K.parse_fields(request)
+        decision = self.decision = self.domain_classifier.decide(head)
+        label, conf = decision["label"], decision["confidence"]
+        if label == "jeu":
+            return "score", "scores", "mini-jeux", label, conf, []
+        if label == "hors_perimetre":
+            return "ressource", "ressources", "hors périmètre", label, conf, described
+        if label in K.CATALOG:
+            return label, K.CATALOG[label]["plural"], "catalogue de sujets", label, conf, described
+        if label:
+            return label, DOMAIN_PLURALS[label], "modèle NLP", label, conf, described
+        entity, resource, method = "ressource", "ressources", "défaut"
+        free = K.free_noun(head, bool(described))
+        if free:
+            entity, resource, method = free[0], free[1], "extraction libre"
+        if resource in K.RESERVED_RESOURCES:
+            resource = entity + "_items"
+        return entity, resource, method, decision["top"], decision["top_confidence"], described
 
     def run(self, memory: SharedMemory, feedback):
-        singular, plural, method, pred_domain, conf = self.identify(memory.request)
+        request = memory.request
+        singular, plural, method, pred_domain, conf, described = self.understand(request)
+        game = method == "mini-jeux"
+        known = method in ("modèle NLP", "catalogue de sujets", "mini-jeux")
+        scope = K.analyse_scope(request, game)
 
-        say(self.name, f"Modèle NLP : domaine « {pred_domain} » (confiance {conf:.0%}, méthode : {method})")
+        decision, training = self.decision, self.domain_classifier.training
+        words = ", ".join(decision["words"])
+        say(self.name, f"Modèle NLP entraîné sur {training['requests']} demandes ({training['classes']} classes, "
+                       f"{training['seconds']} s)")
+        if known:
+            if decision["rule"] and decision["top"] != pred_domain:
+                say(self.name, f"Modèle NLP : classe « {pred_domain} » (mots reconnus : {words}), collection nommée "
+                               f"dans la demande ; le modèle seul proposait « {decision['top']} »")
+            else:
+                say(self.name, f"Modèle NLP : classe « {pred_domain} » (confiance {conf:.0%}, mots reconnus : {words})")
+        elif method == "hors périmètre":
+            say(self.name, f"Modèle NLP : demande classée hors périmètre (mots reconnus : {words})")
+        else:  # Naive Bayes propose toujours une classe : sans mot appris dans la demande, elle n'est pas retenue
+            say(self.name, f"Modèle NLP : aucun sujet connu reconnu (méthode : {method})")
+
+        # Hors périmètre : le dire plutôt que livrer un projet qui ne répond pas à la demande.
+        if method in ("défaut", "hors périmètre") or (scope["blocking"] and not known):
+            reasons = scope["blocking"] or [{
+                "label": "une demande que le système ne sait pas réaliser",
+                "text": "Le modèle NLP range cette demande parmi celles qui ne sont pas des applications de gestion "
+                        f"de données (mots reconnus : {words}).",
+            } if method == "hors périmètre" else {
+                "label": "un sujet que l'Analyste ne reconnaît pas",
+                "text": "Aucune collection de données à gérer n'a été identifiée. Nommez ce que le site doit gérer "
+                        "et, si possible, ses champs : « Gérer des plantes avec nom, espèce et prix ».",
+            }]
+            memory.put("scope", {"in_scope": False, "reasons": reasons, "suggestions": K.SUGGESTIONS})
+            return AgentResult(False, "Demande hors périmètre : " + " ; ".join(r["label"] for r in reasons),
+                               issues=[r["text"] for r in reasons], stop=True)
 
         meta, rows = load_dataset(plural)
+        taken: list[str] = []
         if rows:
             # Modèle = identité + champs déduits du dataset réel
             fields = IDENTITY_FIELDS + infer_fields(rows)
@@ -166,16 +196,38 @@ class Analyst(Agent):
                 rule = f"{f['min']}..{f['max']}" if f["type"] == "int" else f"∈ {f['choices']}" if "choices" in f else "texte"
                 print(f"{' ' * 16}  déduit : {f['name']:<16} {f['type']:<4} {rule}")
         else:
-            fields = DOMAIN_FIELDS.get(singular, DEFAULT_FIELDS)
             dataset = None
+            if game:
+                fields = [dict(f) for f in K.GAME_FIELDS]
+            elif singular in K.CATALOG:
+                fields = K.merge_fields(K.CATALOG[singular]["fields"], described)
+            elif singular in DOMAIN_FIELDS:
+                fields = K.merge_fields(DOMAIN_FIELDS[singular], described)
+            else:
+                fields = described or [dict(f) for f in DEFAULT_FIELDS]
+            taken = [f["name"] for f in fields if any(f["name"] == d["name"] for d in described)]
+            if taken:
+                say(self.name, f"Champs repris de la demande : {', '.join(taken)}")
 
-        stories = [
-            f"En tant qu'administrateur, je veux créer un {singular}",
-            f"En tant qu'utilisateur, je veux lister les {plural}",
-            f"En tant qu'utilisateur, je veux consulter un {singular} par son identifiant",
-            f"En tant qu'administrateur, je veux modifier un {singular}",
-            f"En tant qu'administrateur, je veux supprimer un {singular}",
-        ]
+        custom = K.original_label(request, singular, plural) if method == "extraction libre" else None
+        label = K.entity_label(singular) or custom or (singular.replace("_", " "), plural.replace("_", " "))
+        a, one, many = K.article(singular), label[0], label[1]
+        if game:
+            stories = [
+                "En tant que joueur, je veux choisir un mini-jeu et y jouer dans mon navigateur",
+                "En tant que joueur, je veux enregistrer mon score à la fin d'une partie",
+                "En tant que visiteur, je veux consulter le classement des scores",
+                "En tant que visiteur, je veux filtrer le classement par jeu",
+                "En tant qu'administrateur, je veux corriger ou supprimer un score",
+            ]
+        else:
+            stories = [
+                f"En tant qu'administrateur, je veux créer {a} {one}",
+                f"En tant qu'utilisateur, je veux lister les {many}",
+                f"En tant qu'utilisateur, je veux consulter {a} {one} par son identifiant",
+                f"En tant qu'administrateur, je veux modifier {a} {one}",
+                f"En tant qu'administrateur, je veux supprimer {a} {one}",
+            ]
         nfr = [
             "Validation stricte des entrées (types, champs obligatoires, email)",
             "Réponses JSON et codes HTTP standards (201, 400, 404…)",
@@ -183,12 +235,34 @@ class Analyst(Agent):
             "Déployable en conteneur",
         ]
         if dataset and dataset.get("target"):
-            stories.append(f"En tant qu'utilisateur, je veux prédire {dataset['target']} d'un {singular} via le modèle ML")
+            stories.append(f"En tant qu'utilisateur, je veux prédire {dataset['target']} d'{a} {one} via le modèle ML")
             nfr.append("Exposition d'un modèle ML entraîné et évalué (inférence JSON)")
-        stories.append(f"En tant que visiteur, je veux parcourir et rechercher les {plural} sur un site web")
-        if singular == "produit":
+        stories.append("En tant que visiteur, je veux utiliser le site sur ordinateur comme sur téléphone" if game
+                       else f"En tant que visiteur, je veux parcourir et rechercher les {many} sur un site web")
+        if website.base_design(singular)["kind"] == "boutique":
             stories.append("En tant que client, je veux remplir un panier et passer commande")
         nfr.append("Site web responsive et accessible (clavier, contraste, mode sombre)")
+
+        # Compréhension de la demande : indicateur distinct du score de qualité technique.
+        warnings = list(scope["warnings"]) + ([] if not known else list(scope["blocking"]))
+        others = [] if game or not known else [c for c in decision["support"] if c not in (singular, "jeu", "hors_perimetre")]
+        if others:
+            names = ", ".join("« " + (K.entity_label(o) or (o, o))[1] + " »" for o in others)
+            warnings.append({"label": "plusieurs entités dans un même projet",
+                             "text": f"Un projet gère une seule entité principale : {names} n'a pas été généré."})
+        if not known and not taken:
+            warnings.append({"label": "des champs non précisés",
+                             "text": f"Sujet « {one} » repris tel quel avec des champs par défaut (nom, email). "
+                                     "Décrivez-les pour un résultat fidèle : « … avec marque, modèle, année et prix »."})
+        basis = {"mini-jeux": "demande de jeu : quatre mini-jeux originaux et un classement",
+                 "catalogue de sujets": f"sujet du catalogue (« {many} »)",
+                 "extraction libre": f"sujet libre (« {many} »)"}.get(method, f"domaine connu (« {many} »)")
+        if taken:
+            basis += f", {len(taken)} champ(s) repris de la demande"
+        understanding = {"level": "partielle" if warnings else "élevée", "basis": basis, "warnings": warnings}
+        say(self.name, f"Compréhension {understanding['level']} : {basis}")
+        for w in warnings:
+            print(f"{' ' * 16}! Non pris en charge : {w['label']}. {w['text']}")
 
         memory.put("requirements", {
             "entity": singular,
@@ -197,7 +271,12 @@ class Analyst(Agent):
             "user_stories": stories,
             "non_functional": nfr,
             "dataset": dataset,
-            "nlp": {"predicted_domain": pred_domain, "confidence": round(conf, 3), "method": method},
+            "nlp": {"predicted_domain": pred_domain, "confidence": round(conf, 3), "method": method,
+                    "words": decision["words"], "rule": decision["rule"], "training": training,
+                    "evaluation": evaluation_summary()},
+            "understanding": understanding,
+            "label": list(custom) if custom else None,
+            "game": K.game_spec(request) if game else None,
         })
         for s in stories:
             print(f"{' ' * 16}• {s}")
@@ -367,13 +446,14 @@ class Developer(Agent):
             return (page.replace("__TITLE__", html.escape(site["title"])).replace("__TAGLINE__", html.escape(site["tagline"]))
                     .replace("__KIND__", site["kind"]).replace("__RESOURCE__", site["resource"]).replace("__SPEC__", as_json(spec)))
 
-        admin = {key: site[key] for key in ("title", "resource", "price", "value_labels", "ml")}
+        admin = {key: site[key] for key in ("title", "resource", "price", "value_labels", "ml", "icon")}
         admin.update(fields=site["form"], orders=site["features"]["cart"])
         files = {
             "index.html": fill(S.SITE_INDEX, site),
             "admin.html": fill(S.ADMIN_HTML, admin),
             "style.css": S.STYLE_CSS,
-            "site.js": S.SITE_JS,
+            # Le moteur des mini-jeux n'est livré qu'aux sites de type « jeu ».
+            "site.js": S.SITE_JS.replace("/*__GAMES__*/", S.GAMES_JS if site["features"].get("game") else ""),
             "admin.js": S.ADMIN_JS,
         }
         site_dir = workdir / "site"
@@ -396,7 +476,7 @@ class Tester(Agent):
             return field["choices"][0]
         low = field.get("min", 0)
         value = min(low + 5, field.get("max", low + 5))  # toujours dans les bornes (ex. priorité 1..5)
-        return {"int": value, "email": "jean.dupont@exemple.fr"}.get(field["type"], "Exemple")
+        return {"int": value, "email": "jean.dupont@exemple.fr", "date": "2027-01-15"}.get(field["type"], "Exemple")
 
     def run(self, memory, feedback):
         r = memory.get("requirements")
@@ -412,6 +492,8 @@ class Tester(Agent):
         missing = {k: v for k, v in valid.items() if k != required}
         bounded = next((f for f in fields if f["type"] == "int" and "max" in f), None)
         out_of_range = dict(valid, **{bounded["name"]: bounded["max"] + 1}) if bounded else None
+        dated = next((f["name"] for f in fields if f["type"] == "date"), None)
+        invalid_date = dict(valid, **{dated: "2027-02-30"}) if dated else None  # le 30 février n'existe pas
 
         site = memory.get("architecture")["website"]
         seed_path = memory.workdir / "seed.json"
@@ -434,6 +516,7 @@ class Tester(Agent):
             T.TESTS.replace("__RESOURCE__", r["resource"]).replace("__VALID__", repr(valid))
             .replace("__INVALID_EMAIL__", repr(invalid_email)).replace("__MISSING_FIELD__", repr(missing))
             .replace("__DATASET_ROWS__", repr(real_rows)).replace("__OUT_OF_RANGE__", repr(out_of_range))
+            .replace("__INVALID_DATE__", repr(invalid_date))
             .replace("__ML_SAMPLE__", repr(ml_sample)).replace("__ML_INVALID__", repr(ml_invalid))
             .replace("__SITE_TITLE__", repr(html.escape(site["title"]))).replace("__SEED_ROWS__", repr(seed[:20]))
             .replace("__ORDERS__", repr(site["features"]["cart"])),

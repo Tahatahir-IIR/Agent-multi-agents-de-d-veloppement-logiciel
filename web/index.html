@@ -70,12 +70,25 @@ th{font-size:12px;color:var(--mute);font-weight:600}
 small{color:var(--mute)}
 .table-wrap{overflow-x:auto}
 .empty{color:var(--mute);margin:8px 0 0}
+details.card>summary{cursor:pointer;font-weight:600}
+.caps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px 28px;margin-top:12px}
+.caps-grid h3{margin:8px 0 4px;font-size:13px;color:var(--mute);font-weight:600}
+.caps-grid ul,.notes{margin:0;padding-left:18px}
+.caps-grid li,.notes li{margin:3px 0}
+.understanding{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.understanding p{margin:0 0 6px}
+.level-ok{color:var(--ok)} .level-ko{color:var(--ko)}
 </style>
 </head>
 <body>
 <main>
   <h1>Studio multi-agents</h1>
   <p class="sub">Décrivez un projet : sept agents conçoivent le site web et son API, puis le testent, l'auditent et le préparent au déploiement.</p>
+
+  <details class="card" id="caps" hidden>
+    <summary>Ce que le studio sait générer, et ses limites</summary>
+    <div class="caps-grid" id="caps-body"></div>
+  </details>
 
   <section class="card">
     <form id="run-form">
@@ -123,14 +136,18 @@ const COLORS = {
   Orchestrateur: "var(--mute)", Analyste: "#0891b2", DataScientist: "#0d9488", Architecte: "#c026d3",
   "Développeur": "#2563eb", Testeur: "#ca8a04", "Sécurité": "#dc2626", DevOps: "#16a34a",
 };
-const STATE_LABEL = { run: "en cours", ok: "terminé", ko: "retour en arrière", skip: "sans objet" };
+const STATE_LABEL = { run: "en cours", ok: "terminé", ko: "retour en arrière", skip: "sans objet", stop: "arrêt" };
 const EXAMPLES = [
   ["Étudiants (dataset + ML)", "Créer une API de gestion des étudiants"],
   ["Bibliothèque", "Catalogue de bibliothèque pour ouvrages"],
   ["Boutique", "Application de gestion pour une boutique"],
   ["Tâches", "Gestion de projet kanban"],
   ["Employés", "Gérer les salariés de mon entreprise"],
-  ["Sujet libre", "Créer une API de gestion des voitures"],
+  ["Voitures (champs décrits)", "Gérer des voitures avec marque, modèle, année, prix et couleur"],
+  ["Restaurant", "Site de commande en ligne pour un restaurant"],
+  ["Sujet libre", "Gérer mes plantes avec nom, espèce, arrosage et date d'achat"],
+  ["Mini-jeux", "Créer un jeu vidéo"],
+  ["Hors périmètre", "Application mobile de météo"],
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -177,7 +194,7 @@ function setState(agent, state) {
   if (!li) return;
   if (state === "run") job.runs[agent] = (job.runs[agent] || 0) + 1;
   const passes = job.runs[agent] || 0;
-  li.className = state;
+  li.className = state === "stop" ? "ko" : state;
   li.querySelector("span").textContent = STATE_LABEL[state] + (passes > 1 ? " · passe " + passes : "");
 }
 
@@ -189,6 +206,8 @@ function track(who, text) {
     setState(who, /ignorée/.test(text) ? "skip" : "ok");
   } else if (text.startsWith("ÉCHEC")) {
     setState(who, "ko");
+  } else if (text.startsWith("ARRÊT")) {
+    setState(who, "stop");
   }
 }
 
@@ -242,8 +261,9 @@ async function poll() {
   }
   setBusy(false);
   if (state.status === "done") {
-    status.className = "status ok";
-    status.textContent = "Terminé en " + seconds(state.elapsed);
+    const stopped = state.project && state.project.stopped;
+    status.className = stopped ? "status ko" : "status ok";
+    status.textContent = stopped ? "Demande hors périmètre : aucun projet généré" : "Terminé en " + seconds(state.elapsed);
     renderResult(state.project);
   } else {
     status.className = "status ko";
@@ -297,12 +317,47 @@ async function copyToken(token, button) {
   }
 }
 
+function useExample(text) {
+  $("request").value = text;
+  $("request").focus();
+}
+
+// Demande refusée par l'Analyste : pas de score, mais la raison et des demandes qui fonctionnent.
+function renderStopped(p) {
+  const box = $("result");
+  box.dataset.slug = p.slug;
+  box.replaceChildren(
+    el("div", { className: "head" }, el("h2", { textContent: "Hors périmètre : « " + p.request + " »" })),
+    el("p", { textContent: "Aucun projet n'a été généré : le système préfère le dire plutôt que livrer un site qui ne répond pas à la demande." }),
+    el("ul", { className: "notes" }, p.stopped.reasons.map((r) =>
+      el("li", {}, el("b", { textContent: "Non pris en charge : " + r.label + ". " }), r.text))),
+    el("p", { className: "lbl", textContent: "Essayez par exemple :" }),
+    el("div", { className: "chips" }, p.stopped.suggestions.map((s) =>
+      el("button", { type: "button", className: "chip", textContent: s, onclick: () => useExample(s) }))));
+  box.querySelector(".lbl").style.marginTop = "14px";
+  box.hidden = false;
+}
+
+function understandingBox(u) {
+  if (!u) return null;
+  const partial = u.warnings.length > 0;
+  return el("div", { className: "understanding" },
+    el("p", {}, "Compréhension de la demande : ",
+      el("b", { className: partial ? "level-ko" : "level-ok", textContent: u.level }), " · " + u.basis + ". ",
+      el("small", { textContent: "Le score mesure la qualité technique du livrable, pas sa fidélité à la demande." })),
+    partial ? el("ul", { className: "notes" }, u.warnings.map((w) =>
+      el("li", {}, el("b", { textContent: "Non pris en charge : " + w.label + ". " }), w.text))) : null);
+}
+
 function renderResult(p) {
   if (!p) return;
+  if (p.stopped) return renderStopped(p);
   const facts = [
     ["Site web", p.site ? `${p.site.title} (${p.site.kind})` : "—"],
     ["Entité", `${p.entity} → /${p.resource}`],
-    ["Détection", p.method],
+    ["Modèle NLP", p.nlp && p.nlp.predicted_domain && p.method !== "extraction libre"
+      ? `classe « ${p.nlp.predicted_domain} » (${p.nlp.rule ? "collection nommée dans la demande" : Math.round(100 * p.nlp.confidence) + " %"}) · ${p.method}` : p.method],
+    ["Compréhension", p.understanding ? p.understanding.level : "—"],
     ["Endpoints REST", p.endpoints],
     ["Tests", `${p.tests[0]}/${p.tests[1]} réussis`],
     ["Sécurité", `${p.security[0]}/${p.security[1]} contrôles`],
@@ -320,6 +375,7 @@ function renderResult(p) {
         el("div", { className: "fact" }, el("span", { textContent: k }), el("b", { textContent: String(v) }))))),
     el("table", { className: "criteria" }, el("tbody", {}, Object.entries(p.criteria).map(([k, v]) =>
       el("tr", {}, el("td", { textContent: k }), el("td", { textContent: String(v) }))))),
+    understandingBox(p.understanding),
   );
   box.hidden = false;
 }
@@ -347,7 +403,27 @@ async function refreshProjects() {
 // --- Saisie -------------------------------------------------------------------
 $("examples").replaceChildren(...EXAMPLES.map(([label, text]) =>
   el("button", { type: "button", className: "chip", textContent: label, title: text,
-    onclick: () => { $("request").value = text; $("request").focus(); } })));
+    onclick: () => useExample(text) })));
+
+const rate = (value) => (100 * value).toFixed(1).replace(".", ",") + " %";
+
+// Capacités et limites annoncées avant de lancer une demande.
+api("/api/capabilities").then((caps) => {
+  const list = (items) => el("ul", {}, items.map((text) => el("li", { textContent: text })));
+  $("caps-body").replaceChildren(
+    el("div", {}, el("h3", { textContent: "Domaines avec un site dédié" }),
+      list(caps.domains.map((d) => `${d.label} : ${d.detail}`))),
+    el("div", {}, el("h3", { textContent: "Autres sujets reconnus" }), el("p", { textContent: caps.catalog.join(", ") + "." }),
+      el("h3", { textContent: "Mini-jeux" }), el("p", { textContent: caps.games.join(", ") + ", avec classement des scores." }),
+      el("h3", { textContent: "Sujet libre" }), el("p", { textContent: caps.free })),
+    el("div", {}, el("h3", { textContent: "Limites" }), list(caps.limits)),
+    ...(caps.nlp ? [el("div", {}, el("h3", { textContent: "Modèle NLP de l'Analyste" }),
+      el("p", {}, `Le sujet est reconnu par un modèle entraîné sur ${caps.nlp.requests.toLocaleString("fr-FR")} demandes étiquetées `
+        + `(${caps.nlp.classes} classes). Exactitude : ${rate(caps.nlp.cv_accuracy)} en validation croisée, `
+        + `${rate(caps.nlp.model_accuracy)} sur ${caps.nlp.test_known} demandes de test rédigées à la main. `,
+        el("a", { href: "/nlp", target: "_blank", rel: "noopener", textContent: "Voir l'évaluation et la matrice de confusion" })))] : []));
+  $("caps").hidden = false;
+}).catch(() => {});
 
 $("request").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {

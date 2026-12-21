@@ -42,6 +42,7 @@ SITE_INDEX = '''<!doctype html>
   </div>
 </section>
 <main class="wrap main" id="main">
+  <section class="panel" id="game" hidden></section>
   <div class="section-head" id="liste"><h2 id="section-title"></h2><span class="muted" id="result-count"></span></div>
   <section class="toolbar" id="toolbar" aria-label="Recherche et filtres"></section>
   <section id="content" aria-live="polite"><p class="muted loading">Chargement…</p></section>
@@ -137,6 +138,9 @@ STYLE_CSS = r'''/* Feuille de style du site généré : une palette par type de 
 .kind-annuaire{--acc:#0369a1;--acc2:#22d3ee}
 .kind-scolarite{--acc:#7c3aed;--acc2:#f472b6}
 .kind-liste{--acc:#2563eb;--acc2:#a855f7}
+.kind-vitrine{--acc:#be185d;--acc2:#fb923c}
+.kind-registre{--acc:#047857;--acc2:#0ea5e9}
+.kind-jeu{--acc:#c026d3;--acc2:#06b6d4}
 @media (prefers-color-scheme:dark){
   :root{--bg:#0e1014;--bg2:#13161c;--card:#181b22;--ink:#eceef3;--mute:#a0a6b4;--line:#272b35;--ok:#4ade80;--ko:#fb923c;
     --acc-ink:#0e1014;--shadow-sm:0 1px 2px rgba(0,0,0,.4);--shadow:0 18px 40px -16px rgba(0,0,0,.7);--l1:26%;--l2:34%;--s1:35%;--tl:86%;--glow:.07}
@@ -146,6 +150,9 @@ STYLE_CSS = r'''/* Feuille de style du site généré : une palette par type de 
   .kind-annuaire{--acc:#38bdf8;--acc2:#67e8f9}
   .kind-scolarite{--acc:#a78bfa;--acc2:#f9a8d4}
   .kind-liste{--acc:#60a5fa;--acc2:#c084fc}
+  .kind-vitrine{--acc:#f472b6;--acc2:#fdba74}
+  .kind-registre{--acc:#34d399;--acc2:#38bdf8}
+  .kind-jeu{--acc:#e879f9;--acc2:#22d3ee}
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -253,7 +260,7 @@ textarea{resize:vertical;min-height:84px}
 .h-icon{width:32px;height:32px;border-radius:10px;display:inline-grid;place-items:center;background:var(--soft);color:var(--acc)}
 .h-icon svg.i{width:17px;height:17px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px}
-.kind-catalogue .grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.grid.covers{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 .item{display:flex;flex-direction:column;gap:8px;transition:transform .2s,box-shadow .2s,border-color .2s}
 .item:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:color-mix(in srgb,var(--acc) 30%,var(--line))}
 .item.visual{padding:0;overflow:hidden}
@@ -393,6 +400,42 @@ dialog::backdrop{background:rgba(12,14,20,.5);backdrop-filter:blur(4px);-webkit-
 .success h3{margin:0 0 6px;font-size:21px}
 .success p{margin:0;color:var(--mute)}
 
+/* Mini-jeux : onglets, zone de jeu, grilles, quiz */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 14px}
+.tab{font:650 14px/1 var(--font);padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.tab:hover{border-color:var(--acc)}
+.tab[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.stage{min-height:360px;border:1px solid var(--line);border-radius:16px;background:var(--bg2);padding:18px;display:flex;flex-direction:column;gap:14px;justify-content:center}
+.stage-msg{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px}
+.stage-msg h3{margin:0;font-size:22px}
+.stage-msg p{margin:0;max-width:52ch}
+.stage-msg .inline-form{justify-content:center;margin:8px 0 0}
+.art-icon.small{width:72px;height:72px;border-radius:22px;transform:none;margin:0}
+.art-icon.small svg.i{width:34px;height:34px}
+.final{font-size:56px;font-weight:850;letter-spacing:-.03em;color:var(--acc);line-height:1}
+.final small{font-size:18px;color:var(--mute);font-weight:650}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:650;max-width:640px;width:100%;margin:0 auto}
+.hud b{font-size:20px;color:var(--acc);font-variant-numeric:tabular-nums}
+.canvas{width:100%;max-width:640px;aspect-ratio:16/9;margin:0 auto;display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;touch-action:none;cursor:ew-resize}
+.muted.small{font-size:13px;text-align:center;margin:0}
+.cells,.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:400px;width:100%;margin:0 auto}
+.cell,.mcard{aspect-ratio:1;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:30px;color:var(--ink);padding:0;transition:background .12s,transform .12s}
+.cell.lit{background:var(--acc);border-color:var(--acc);box-shadow:0 0 0 5px var(--soft);transform:scale(1.04)}
+.cell.miss{background:color-mix(in srgb,var(--ko) 30%,var(--card))}
+.mcard{background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent}
+.mcard span{visibility:hidden}
+.mcard.open{background:var(--card);border-color:var(--line)}
+.mcard.open span{visibility:visible}
+.mcard.done{opacity:.55;cursor:default}
+.quiz{max-width:640px;width:100%;margin:0 auto}
+.quiz h3{margin:0 0 14px;font-size:19px;text-align:center}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.choice{font:550 15px/1.35 var(--font);text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.choice:hover:enabled{border-color:var(--acc)}
+.choice.good{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card))}
+.choice.bad{border-color:var(--ko);background:color-mix(in srgb,var(--ko) 14%,var(--card))}
+.rank{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--acc);font-size:12.5px;font-weight:750}
+
 /* Notifications et pied de page */
 .toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,12px);display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-size:14px;font-weight:550;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:40;box-shadow:var(--shadow)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -446,8 +489,26 @@ const ICONS = {
   sparkles: [["path", "M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"], ["path", "M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"]],
   shield: [["path", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"], ["path", "M9 12l2 2 4-4"]],
   inbox: [["path", "M3 13l3-8h12l3 8v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"], ["path", "M3 13h5l1.5 3h5l1.5-3h5"]],
+  car: [["path", "M3 13l2-5.5A2 2 0 0 1 6.9 6h10.2a2 2 0 0 1 1.9 1.5L21 13v5h-3v-2H6v2H3z"], ["circle", 7.5, 13.5, 1], ["circle", 16.5, 13.5, 1]],
+  film: [["rect", 3, 4, 18, 16, 2], ["path", "M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"]],
+  utensils: [["path", "M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10"], ["path", "M17 3c-1.7 1.5-2.5 4-2.5 7H17v11"]],
+  calendar: [["rect", 3, 5, 18, 16, 2], ["path", "M3 10h18M8 3v4M16 3v4"]],
+  receipt: [["path", "M6 3h12v18l-3-2-3 2-3-2-3 2z"], ["path", "M9 8h6M9 12h6"]],
+  home: [["path", "M3 11.5 12 4l9 7.5"], ["path", "M5.5 10v10h13V10"], ["path", "M10 20v-5h4v5"]],
+  paw: [["circle", 7, 9, 1.6], ["circle", 12, 6.5, 1.6], ["circle", 17, 9, 1.6], ["path", "M12 12c-3 0-5 2.5-5 4.8 0 1.7 1.4 2.4 2.8 2 .8-.2 1.5-.5 2.2-.5s1.4.3 2.2.5c1.4.4 2.8-.3 2.8-2 0-2.3-2-4.8-5-4.8z"]],
+  box: [["path", "M3 8l9-4.5L21 8v8.5L12 21l-9-4.5z"], ["path", "M3 8l9 4.5L21 8M12 12.5V21"]],
+  bed: [["path", "M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"], ["circle", 7, 10.5, 1.6]],
+  gamepad: [["rect", 2.5, 7, 19, 10, 5], ["path", "M7 10.5v3M5.5 12h3"], ["circle", 15.5, 11, 0.9], ["circle", 18, 13, 0.9]],
+  trophy: [["path", "M8 4h8v5a4 4 0 0 1-8 0z"], ["path", "M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7"]],
+  star: [["path", "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8L3.5 9.7l5.9-.8z"]],
+  play: [["path", "M8 5.5v13l10.5-6.5z"]],
+  target: [["circle", 12, 12, 8.5], ["circle", 12, 12, 4.5], ["circle", 12, 12, 0.8]],
 };
-const KIND_ICON = { boutique: "bag", catalogue: "book", kanban: "board", annuaire: "users", scolarite: "cap", liste: "list" };
+const KIND_ICON = { boutique: "bag", catalogue: "book", kanban: "board", annuaire: "users", scolarite: "cap", liste: "list",
+  vitrine: "star", registre: "list", jeu: "gamepad" };
+// L'Architecte peut préciser l'icône du sujet (voiture, film…) ; sinon celle du type de site.
+const GLYPH = ICONS[spec.icon] ? spec.icon : KIND_ICON[KIND] || "list";
+const TYPES = Object.fromEntries((spec.form || spec.fields || []).map((f) => [f.name, f.type]));
 
 function icon(name) {
   const NS = "http://www.w3.org/2000/svg";
@@ -467,7 +528,7 @@ function icon(name) {
 
 function decorate() {
   document.querySelectorAll("[data-icon]").forEach((node) =>
-    node.replaceChildren(icon(node.dataset.icon === "kind" ? KIND_ICON[KIND] : node.dataset.icon)));
+    node.replaceChildren(icon(node.dataset.icon === "kind" ? GLYPH : node.dataset.icon)));
 }
 
 // Teinte stable dérivée d'un texte (même nom → même couleur) et initiales pour les visuels.
@@ -510,9 +571,14 @@ function notify(message, error = false) {
 
 function show(name, value) {
   if (value === null || value === undefined || value === "") return "—";
-  if (name === spec.price) return money.format(value / 100);
+  if (name === spec.price || (name.endsWith("_centimes") && typeof value === "number")) return money.format(value / 100);
+  if (TYPES[name] === "date" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(value + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  }
   const labels = (spec.value_labels || {})[name];
-  return labels && labels[value] !== undefined ? labels[value] : String(value);
+  if (labels && labels[value] !== undefined) return labels[value];
+  // Grands nombres : séparateur de milliers (97 000 km), sans toucher aux années (2021).
+  return typeof value === "number" && Math.abs(value) >= 10000 ? value.toLocaleString("fr-FR") : String(value);
 }
 
 function input(field, prefix, value) {
@@ -527,9 +593,9 @@ function input(field, prefix, value) {
   } else {
     control = el("input", {
       id, name: field.name, required: field.required,
-      type: field.type === "int" ? "number" : field.type === "email" ? "email" : "text",
+      type: field.type === "int" ? "number" : field.type === "email" ? "email" : field.type === "date" ? "date" : "text",
       min: field.min, max: field.max, step: field.type === "int" ? "1" : null,
-      maxlength: field.type === "int" ? null : "120",
+      maxlength: field.type === "int" || field.type === "date" ? null : "120",
       inputmode: field.type === "int" ? "numeric" : null,
       autocomplete: field.name === "email" ? "email" : field.name === "nom" && prefix === "co" ? "name" : null,
     });
@@ -554,8 +620,8 @@ decorate();
 '''
 
 SITE_JS = r'''"use strict";
-// Moteur du site généré : lit la spécification de l'Architecte et affiche boutique, catalogue,
-// tableau kanban, annuaire, espace scolarité ou liste simple selon spec.kind.
+// Moteur du site généré : lit la spécification de l'Architecte et affiche boutique, catalogue, vitrine,
+// tableau kanban, annuaire, registre, espace scolarité, salle d'arcade ou liste simple selon spec.kind.
 (() => {
 ''' + _COMMON_JS + r'''
 const PAGE = spec.layout === "table" ? 50 : 24;
@@ -566,7 +632,10 @@ const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const state = { items: [], query: "", filters: {}, sort: 0, limit: PAGE };
 
 const EYEBROW = { boutique: "Boutique en ligne", catalogue: "Bibliothèque", kanban: "Gestion de projet",
-  annuaire: "Annuaire interne", scolarite: "Suivi scolaire", liste: "Base de données" };
+  annuaire: "Annuaire interne", scolarite: "Suivi scolaire", liste: "Base de données", vitrine: "Catalogue",
+  registre: "Registre", jeu: "Mini-jeux" };
+// Visuel des fiches : couverture (livres, films), vignette (produits, véhicules…) ou avatar (personnes).
+const VISUAL = spec.visual || (KIND === "catalogue" ? "cover" : KIND === "boutique" || KIND === "vitrine" ? "thumb" : "avatar");
 const SECTION = { boutique: "Nos produits", catalogue: "Tous les ouvrages", kanban: "Tableau de bord",
   annuaire: "L'équipe", scolarite: "Les élèves" };
 
@@ -601,32 +670,33 @@ function visibleItems() {
 // --- Visuels : vignette produit, couverture de livre, avatar ----------------------------
 function thumb(item, extra = "", compact = false) {
   const name = titleOf(item);
-  if (KIND === "catalogue" && compact) {
+  if (VISUAL === "cover" && compact) {
     return el("div", { class: "thumb cover " + extra, style: { "--h": hue(name) } }, el("span", { class: "cover-ini", text: initials(name).charAt(0) }));
   }
-  if (KIND === "catalogue") {
+  if (VISUAL === "cover") {
     return el("div", { class: "thumb cover " + extra, style: { "--h": hue(name) } },
       el("span", { class: "cover-title", text: name }), subtitleOf(item) ? el("span", { class: "cover-author", text: subtitleOf(item) }) : null);
   }
-  return el("div", { class: "thumb " + extra, style: { "--h": hue(name) } }, el("span", { class: "ini", text: initials(name) }), icon(KIND_ICON[KIND]));
+  return el("div", { class: "thumb " + extra, style: { "--h": hue(name) } }, el("span", { class: "ini", text: initials(name) }), icon(GLYPH));
 }
 function avatar(item, size = "") {
   const name = titleOf(item);
   return el("span", { class: "avatar " + size, style: { "--h": hue(name) }, "aria-hidden": "true" }, el("span", { class: "ini", text: initials(name) }));
 }
-const visualKind = () => (KIND === "boutique" || KIND === "catalogue" ? "thumb" : "avatar");
+const visualKind = () => (VISUAL === "avatar" ? "avatar" : "thumb");
 
 // --- En-tête : accroche, chiffres clés, aperçu ------------------------------------------
 function renderHero() {
-  $("eyebrow").replaceChildren(el("span", { class: "eyebrow-icon" }, icon(KIND_ICON[KIND])), EYEBROW[KIND] || EYEBROW.liste);
-  $("section-title").textContent = SECTION[KIND] || cap(plural);
+  $("eyebrow").replaceChildren(el("span", { class: "eyebrow-icon" }, icon(GLYPH)), spec.eyebrow || EYEBROW[KIND] || EYEBROW.liste);
+  $("section-title").textContent = spec.section || SECTION[KIND] || cap(plural);
   const actions = $("hero-actions");
   if (spec.features.create) actions.append(el("a", { class: "btn primary", href: "#create" }, icon("plus"), `Ajouter : ${singular}`));
-  actions.append(el("a", { class: actions.children.length || spec.features.predict ? "btn" : "btn primary", href: "#liste" },
-    KIND === "boutique" ? "Découvrir les produits" : `Voir les ${plural}`, icon("down")));
+  actions.append(el("a", { class: actions.children.length || spec.features.predict || spec.features.game ? "btn" : "btn primary", href: "#liste" },
+    spec.features.game ? "Voir le classement" : spec.features.cart ? `Découvrir les ${plural}` : `Voir les ${plural}`, icon("down")));
 }
 
 function heroValue(item) {
+  if (spec.best) return `${show(spec.best, item[spec.best])} pts`;
   if (spec.price) return show(spec.price, item[spec.price]);
   if (spec.stats) return `${show(spec.stats.field, item[spec.stats.field])}/${spec.stats.max}`;
   if (spec.group) return show(spec.group, item[spec.group]);
@@ -637,8 +707,9 @@ function heroValue(item) {
 function renderHeroArt() {
   let rows = state.items.slice();
   if (spec.stats) rows.sort((a, b) => compare(b[spec.stats.field], a[spec.stats.field]));
+  if (spec.best) rows.sort((a, b) => compare(b[spec.best], a[spec.best]));
   const picks = rows.slice(0, 3);
-  if (!picks.length) return $("hero-art").replaceChildren(el("div", { class: "art-icon" }, icon(KIND_ICON[KIND])));
+  if (!picks.length) return $("hero-art").replaceChildren(el("div", { class: "art-icon" }, icon(GLYPH)));
   $("hero-art").replaceChildren(...picks.map((item) => el("div", { class: "mini" },
     visualKind() === "thumb" ? thumb(item, "", true) : avatar(item),
     el("div", {}, el("b", { text: titleOf(item) }), el("small", { text: subtitleOf(item) || (spec.meta[0] ? show(spec.meta[0], item[spec.meta[0]]) : cap(singular)) })),
@@ -656,8 +727,13 @@ function renderStats(rows) {
       tiles.push([`${Math.round(pass * 100)} %`, `de réussite (≥ ${spec.stats.threshold})`]);
     }
   }
-  if (spec.price && rows.length) {
-    tiles.push([show(spec.price, Math.min(...rows.map((r) => r[spec.price] ?? Infinity))), "à partir de"]);
+  const prices = spec.price ? rows.map((r) => r[spec.price]).filter((v) => typeof v === "number") : [];
+  if (prices.length) {
+    tiles.push(spec.price_stat === "sum" ? [show(spec.price, prices.reduce((s, v) => s + v, 0)), "au total"]
+      : [show(spec.price, Math.min(...prices)), "à partir de"]);
+  }
+  if (spec.best && rows.length) {
+    tiles.push([String(Math.max(...rows.map((r) => r[spec.best] || 0))), "meilleur score"]);
   }
   if (spec.group) {
     const done = rows.filter((r) => r[spec.group] === fieldByName[spec.group].choices.at(-1)).length;
@@ -776,10 +852,10 @@ function table(rows) {
     return el("td", { class: numeric ? "num" : null, text: show(n, value) });
   };
   return el("div", { class: "table-wrap" }, el("table", {},
-    el("thead", {}, el("tr", {}, el("th", { scope: "col", text: cap(singular) }),
+    el("thead", {}, el("tr", {}, el("th", { scope: "col", text: spec.title_label || cap(singular) }),
       spec.columns.map((n) => el("th", { scope: "col", class: fieldByName[n] && fieldByName[n].type === "int" ? "num" : null, text: label(n) })))),
-    el("tbody", {}, rows.map((item) => el("tr", {},
-      el("td", {}, el("span", { class: "who" }, avatar(item, "sm"), el("button", { class: "link", type: "button", text: titleOf(item), onclick: () => openDetail(item) }))),
+    el("tbody", {}, rows.map((item, i) => el("tr", {},
+      el("td", {}, el("span", { class: "who" }, spec.best ? el("span", { class: "rank", text: String(i + 1) }) : null, KIND === "registre" ? null : avatar(item, "sm"), el("button", { class: "link", type: "button", text: titleOf(item), onclick: () => openDetail(item) }))),
       spec.columns.map((n) => cell(item, n)))))));
 }
 
@@ -787,7 +863,8 @@ function emptyState() {
   return el("div", { class: "empty card" },
     el("div", { class: "empty-icon" }, icon("inbox")),
     el("p", { text: `Pas encore de ${plural} pour l'instant.` }),
-    spec.features.create
+    spec.features.game ? el("p", { text: "Jouez une partie pour inscrire le premier score." })
+      : spec.features.create
       ? el("p", { text: "Utilisez le formulaire ci-dessous pour en ajouter." })
       : el("a", { class: "btn primary", href: "/admin", text: "Ajouter depuis l'administration" }));
 }
@@ -803,7 +880,7 @@ function render() {
   }
   if (spec.layout === "board") return content.replaceChildren(board(rows));
   const page = rows.slice(0, state.limit);
-  const view = spec.layout === "table" ? table(page) : el("div", { class: "grid" }, page.map(card));
+  const view = spec.layout === "table" ? table(page) : el("div", { class: VISUAL === "cover" ? "grid covers" : "grid" }, page.map(card));
   const rest = rows.length - page.length;
   content.replaceChildren(view);
   if (rest > 0) {
@@ -982,7 +1059,9 @@ function renderPredict() {
   $("hero-actions").prepend(el("a", { class: "btn primary", href: "#predict" }, icon("sparkles"), `Prédire une ${target}`));
 }
 
+/*__GAMES__*/
 async function init() {
+  if (spec.features.game && typeof renderGame === "function") renderGame();
   if (spec.features.cart) {
     $("cart-btn").hidden = false;
     $("cart-btn").addEventListener("click", () => { renderCart(); $("cart").showModal(); });
@@ -1088,4 +1167,313 @@ if (spec.orders) {
 
 refreshList().catch((e) => { $("crud-err").textContent = "Impossible de charger les données : " + e.message; });
 })();
+'''
+
+# Mini-jeux (insérés dans site.js à la place de /*__GAMES__*/ pour les sites de type « jeu »).
+# Quatre jeux originaux, sans dépendance : esquive (canvas 2D), mémoire, quiz et réflexes.
+GAMES_JS = r'''// --- Mini-jeux : esquive, mémoire, quiz, réflexes -------------------------------------
+const GAME_LIST = spec.game.games;
+const GAME_ICON = { esquive: "gamepad", memoire: "star", quiz: "sparkles", reflexes: "target" };
+const PSEUDO_KEY = "pseudo:" + spec.resource;
+const arcade = { id: spec.game.default, stop: null };
+const rand = (n) => Math.floor(Math.random() * n);
+const cssVar = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
+
+function shuffle(list) {
+  const copy = list.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = rand(i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function hud() {
+  const score = el("b", { text: "0" });
+  const info = el("span", { class: "muted" });
+  return {
+    node: el("div", { class: "hud", "aria-live": "off" }, el("span", {}, "Score : ", score), info),
+    set(points, text) { score.textContent = String(points); info.textContent = text; },
+  };
+}
+
+function renderGame() {
+  const tabs = el("div", { class: "tabs", role: "tablist", "aria-label": "Choix du mini-jeu" }, GAME_LIST.map((g) =>
+    el("button", { class: "tab", type: "button", role: "tab", id: "tab-" + g.id, "aria-controls": "stage", text: g.label,
+      onclick: () => selectGame(g.id) })));
+  $("game").replaceChildren(el("div", { class: "card" },
+    panelHead("gamepad", "À vous de jouer", "Choisissez un mini-jeu, puis enregistrez votre score dans le classement."),
+    tabs, el("div", { class: "stage", id: "stage", role: "tabpanel" })));
+  $("game").hidden = false;
+  $("hero-actions").prepend(el("a", { class: "btn primary", href: "#game" }, icon("play"), "Jouer"));
+  selectGame(arcade.id);
+}
+
+function selectGame(id) {
+  if (arcade.stop) arcade.stop();
+  arcade.stop = null;
+  arcade.id = id;
+  GAME_LIST.forEach((g) => $("tab-" + g.id).setAttribute("aria-selected", String(g.id === id)));
+  const game = GAME_LIST.find((g) => g.id === id);
+  $("stage").replaceChildren(el("div", { class: "stage-msg" },
+    el("div", { class: "art-icon small" }, icon(GAME_ICON[id])),
+    el("h3", { text: game.label }),
+    el("p", { class: "muted", text: game.hint }),
+    el("button", { class: "btn primary", type: "button", onclick: play }, icon("play"), "Commencer")));
+}
+
+function play() {
+  if (arcade.stop) arcade.stop();
+  $("stage").replaceChildren();
+  arcade.stop = ENGINES[arcade.id]($("stage"), endGame);
+}
+
+// Fin de partie : le score est envoyé à l'API comme n'importe quel enregistrement (le serveur le valide).
+function endGame(rawPoints, detail) {
+  arcade.stop = null;
+  const game = GAME_LIST.find((g) => g.id === arcade.id);
+  const points = Math.max(0, Math.min(100000, Math.round(rawPoints)));
+  const pseudo = el("input", { id: "pseudo", name: "joueur", type: "text", maxlength: "20", required: true, autocomplete: "nickname", placeholder: "Votre pseudo" });
+  try { pseudo.value = localStorage.getItem(PSEUDO_KEY) || ""; } catch (e) { pseudo.value = ""; }
+  const error = el("p", { class: "err", role: "alert" });
+  const save = el("button", { class: "btn primary", type: "submit" }, icon("trophy"), "Enregistrer mon score");
+  const form = el("form", { class: "inline-form" },
+    el("label", { class: "field", for: "pseudo" }, el("span", { text: "Pseudo" }), pseudo), save,
+    el("button", { class: "btn", type: "button", text: "Rejouer", onclick: play }));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    error.textContent = "";
+    save.disabled = true;
+    try {
+      const created = await api(API, { body: { joueur: pseudo.value.trim(), jeu: game.label, points } });
+      try { localStorage.setItem(PSEUDO_KEY, created.joueur); } catch (e2) { /* stockage indisponible */ }
+      state.items.push(created);
+      render();
+      renderHeroArt();
+      save.replaceChildren(icon("check"), "Score enregistré");
+      notify(`Score enregistré : ${points} points`);
+    } catch (err) {
+      error.textContent = err.message;
+      save.disabled = false;
+    }
+  });
+  $("stage").replaceChildren(el("div", { class: "stage-msg", "aria-live": "polite" },
+    el("p", { class: "muted", text: game.label + " · partie terminée" }),
+    el("div", { class: "final" }, String(points), el("small", { text: " points" })),
+    detail ? el("p", { class: "muted", text: detail }) : null, form, error));
+}
+
+// Esquive : un palet en bas de l'écran, des blocs (carrés) à éviter et des étoiles (ronds) à attraper.
+function playDodge(stage, done) {
+  const W = 640, H = 360, FLOOR = H - 26;
+  const canvas = el("canvas", { class: "canvas", width: String(W), height: String(H), tabindex: "0", role: "img",
+    "aria-label": "Jeu d'esquive : flèches gauche et droite pour déplacer le palet" });
+  const ctx = canvas.getContext("2d");
+  const board = hud();
+  const colors = { player: cssVar("--acc"), block: cssVar("--ko"), star: cssVar("--acc2") };
+  const player = { x: W / 2, w: 48, h: 14 };
+  const keys = {};
+  let things = [], score = 0, lives = 3, spawn = 0.4, last = performance.now(), frame = 0, running = true;
+
+  const onKey = (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    keys[e.key] = e.type === "keydown";
+    e.preventDefault();
+  };
+  const onPointer = (e) => {
+    const box = canvas.getBoundingClientRect();
+    player.x = ((e.clientX - box.left) / box.width) * W;
+  };
+  function stop() {
+    running = false;
+    cancelAnimationFrame(frame);
+    window.removeEventListener("keydown", onKey);
+    window.removeEventListener("keyup", onKey);
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    for (const t of things) {
+      ctx.fillStyle = t.star ? colors.star : colors.block;
+      if (t.star) {
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.size / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillRect(t.x - t.size / 2, t.y - t.size / 2, t.size, t.size);
+      }
+    }
+    ctx.fillStyle = colors.player;
+    ctx.fillRect(player.x - player.w / 2, FLOOR - player.h / 2, player.w, player.h);
+  }
+  function tick(now) {
+    if (!running) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const level = Math.min(2.6, 1 + score / 400);
+    if (keys.ArrowLeft) player.x -= 400 * dt;
+    if (keys.ArrowRight) player.x += 400 * dt;
+    player.x = Math.max(player.w / 2, Math.min(W - player.w / 2, player.x));
+    spawn -= dt;
+    if (spawn <= 0) {
+      spawn = 0.7 / level;
+      const star = Math.random() < 0.22;
+      things.push({ x: 20 + rand(W - 40), y: -20, size: star ? 14 : 18 + rand(18), speed: (130 + rand(90)) * level, star });
+    }
+    things = things.filter((t) => {
+      t.y += t.speed * dt;
+      const touch = Math.abs(t.x - player.x) < (t.size + player.w) / 2 && Math.abs(t.y - FLOOR) < (t.size + player.h) / 2;
+      if (touch) {
+        if (t.star) score += 50; else lives -= 1;
+        return false;
+      }
+      if (t.y > H + 30) {
+        if (!t.star) score += 5;
+        return false;
+      }
+      return true;
+    });
+    draw();
+    board.set(score, "Vies : " + (lives > 0 ? "♥".repeat(lives) : "0"));
+    if (lives <= 0) {
+      stop();
+      done(score, "Plus de vies : bien joué !");
+      return;
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  window.addEventListener("keydown", onKey);
+  window.addEventListener("keyup", onKey);
+  canvas.addEventListener("pointermove", onPointer);
+  canvas.addEventListener("pointerdown", onPointer);
+  stage.append(board.node, canvas, el("p", { class: "muted small", text: "← → ou la souris pour se déplacer · carrés à éviter, ronds à attraper" }));
+  canvas.focus({ preventScroll: true });
+  frame = requestAnimationFrame(tick);
+  return stop;
+}
+
+// Mémoire : huit paires à retrouver ; le score baisse avec le nombre d'essais et le temps.
+function playMemory(stage, done) {
+  const SYMBOLS = ["★", "♥", "♣", "♦", "☀", "♫", "☂", "✿"];
+  const deck = shuffle(SYMBOLS.concat(SYMBOLS));
+  const started = Date.now();
+  const board = hud();
+  let open = [], found = 0, tries = 0, locked = false, timer = 0;
+  const cards = deck.map((symbol, i) => el("button", { class: "mcard", type: "button", onclick: () => flip(i) }, el("span", { text: symbol })));
+
+  function reveal(i, visible) {
+    cards[i].classList.toggle("open", visible);
+    cards[i].setAttribute("aria-label", visible ? `Carte ${i + 1} : ${deck[i]}` : `Carte ${i + 1}, face cachée`);
+  }
+  function flip(i) {
+    if (locked || open.includes(i) || cards[i].disabled) return;
+    reveal(i, true);
+    open.push(i);
+    if (open.length < 2) return;
+    tries += 1;
+    const [a, b] = open;
+    open = [];
+    if (deck[a] === deck[b]) {
+      found += 1;
+      for (const k of [a, b]) { cards[k].disabled = true; cards[k].classList.add("done"); }
+    } else {
+      locked = true;
+      timer = setTimeout(() => { reveal(a, false); reveal(b, false); locked = false; }, 750);
+    }
+    board.set(found * 100, `${tries} essai${tries > 1 ? "s" : ""}`);
+    if (found === SYMBOLS.length) {
+      const seconds = Math.round((Date.now() - started) / 1000);
+      done(Math.max(100, 1000 - 40 * (tries - SYMBOLS.length) - 4 * seconds), `${tries} essais en ${seconds} s`);
+    }
+  }
+  cards.forEach((_, i) => reveal(i, false));
+  board.set(0, "0 essai");
+  stage.append(board.node, el("div", { class: "mgrid" }, cards));
+  return () => clearTimeout(timer);
+}
+
+// Quiz : six questions tirées au hasard ; 100 points par bonne réponse, plus un bonus de rapidité.
+function playQuiz(stage, done) {
+  const questions = shuffle(spec.game.quiz).slice(0, 6);
+  const board = hud();
+  const box = el("div", { class: "quiz", "aria-live": "polite" });
+  let index = 0, score = 0, right = 0, asked = 0, timer = 0;
+
+  function ask() {
+    const question = questions[index];
+    const order = shuffle(question.choices.map((text, i) => ({ text, ok: i === question.answer })));
+    const buttons = order.map((choice) => el("button", { class: "choice", type: "button", text: choice.text }));
+    buttons.forEach((button, i) => button.addEventListener("click", () => answer(order, buttons, i)));
+    asked = Date.now();
+    board.set(score, `Question ${index + 1} / ${questions.length}`);
+    box.replaceChildren(el("h3", { text: question.q }), el("div", { class: "choices" }, buttons));
+  }
+  function answer(order, buttons, picked) {
+    buttons.forEach((button, i) => { button.disabled = true; if (order[i].ok) button.classList.add("good"); });
+    if (order[picked].ok) {
+      right += 1;
+      score += 100 + Math.max(0, 50 - Math.floor((Date.now() - asked) / 200));
+    } else {
+      buttons[picked].classList.add("bad");
+    }
+    board.set(score, `Question ${index + 1} / ${questions.length}`);
+    timer = setTimeout(() => {
+      index += 1;
+      if (index < questions.length) ask();
+      else done(score, `${right} bonne${right > 1 ? "s" : ""} réponse${right > 1 ? "s" : ""} sur ${questions.length}`);
+    }, 1100);
+  }
+  stage.append(board.node, box);
+  ask();
+  return () => clearTimeout(timer);
+}
+
+// Réflexes : une case s'allume et se déplace de plus en plus vite pendant 20 secondes.
+function playReflex(stage, done) {
+  const board = hud();
+  const cells = Array.from({ length: 16 }, (_, i) => el("button", { class: "cell", type: "button", "aria-label": `Case ${i + 1}`, onclick: () => hit(i) }));
+  let score = 0, hits = 0, left = 20, lit = -1, delay = 900, mover = 0;
+
+  function move() {
+    let next = rand(16);
+    if (next === lit) next = (next + 1) % 16;
+    if (lit >= 0) { cells[lit].classList.remove("lit"); cells[lit].setAttribute("aria-label", `Case ${lit + 1}`); }
+    lit = next;
+    cells[lit].classList.add("lit");
+    cells[lit].setAttribute("aria-label", `Case ${lit + 1} : cible`);
+    clearTimeout(mover);
+    mover = setTimeout(move, delay);
+  }
+  function hit(i) {
+    if (i === lit) {
+      score += 10;
+      hits += 1;
+      delay = Math.max(380, delay - 25);
+      move();
+    } else {
+      score = Math.max(0, score - 5);
+      cells[i].classList.add("miss");
+      setTimeout(() => cells[i].classList.remove("miss"), 200);
+    }
+    board.set(score, left + " s");
+  }
+  function stop() {
+    clearInterval(clock);
+    clearTimeout(mover);
+  }
+  const clock = setInterval(() => {
+    left -= 1;
+    board.set(score, left + " s");
+    if (left <= 0) {
+      stop();
+      done(score, `${hits} cible${hits > 1 ? "s" : ""} touchée${hits > 1 ? "s" : ""} en 20 s`);
+    }
+  }, 1000);
+  board.set(0, "20 s");
+  stage.append(board.node, el("div", { class: "cells" }, cells));
+  move();
+  return stop;
+}
+
+const ENGINES = { esquive: playDodge, memoire: playMemory, quiz: playQuiz, reflexes: playReflex };
+
 '''

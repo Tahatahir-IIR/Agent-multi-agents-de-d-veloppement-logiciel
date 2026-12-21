@@ -1,0 +1,171 @@
+texte,classe
+"On aimerait informatiser le suivi des élèves de notre collège",etudiant
+"je suis prof et je veux saisir les notes de ma classe",etudiant
+"Outil pour repérer les étudiants en difficulté à partir de leurs résultats",etudiant
+"Une appli pour la vie scolaire : absences, retards et moyennes",etudiant
+"School app to follow pupils and their marks",etudiant
+"Gestion des inscrits en première année de licence",etudiant
+"tableau de bord de la scolarité d'un lycée",etudiant
+"J'ai trop de bouquins chez moi, il me faut un moyen de les classer",livre
+"Portail pour la médiathèque de la commune",livre
+"Savoir quels romans sont empruntés et par qui",livre
+"A small app to keep track of the books I own",livre
+"referencer les ouvrages de la bibliotheque du lycee",livre
+"Ma collection de mangas tome par tome",livre
+"Fonds documentaire d'une librairie ancienne",livre
+"Je vends des vêtements et je veux un site pour les commander",produit
+"Suivre le stock de mon épicerie",produit
+"petit site marchand pour mon commerce",produit
+"Online shop with a cart and a product list",produit
+"gerer les articles en rayon et leur prix de vente",produit
+"Vitrine e-commerce pour des bijoux faits main",produit
+"Réapprovisionnement de l'entrepôt : quantités et références",produit
+"Je veux m'organiser : ce que j'ai à faire, ce qui est en cours, ce qui est fini",tache
+"Suivi des tickets ouverts par le support",tache
+"un kanban pour notre équipe de dev",tache
+"Simple to-do app with due dates",tache
+"repartir les taches du sprint entre les membres de l'equipe",tache
+"Backlog produit avec priorités",tache
+"Pense-bête des choses à faire cette semaine",tache
+"La DRH veut un annuaire de tous les salariés",employe
+"suivi du personnel : poste, service, date d'embauche",employe
+"Who works here? An employee directory for our company",employe
+"logiciel rh pour une pme",employe
+"Fiches des collaborateurs avec leur salaire",employe
+"Organigramme de la société",employe
+"Gérer les effectifs et les contrats de travail",employe
+"Je tiens un garage et je veux afficher les véhicules à vendre",voiture
+"annonces d'autos d'occasion",voiture
+"Used cars listing for my dealership",voiture
+"Suivi de la flotte de véhicules de la société",voiture
+"concession automobile : fiches des modèles en stock",voiture
+"location de voitures, voir celles qui sont disponibles",voiture
+"Parc automobile : kilométrage et entretien",voiture
+"Garder la trace de mes prospects et de leurs coordonnées",client
+"un petit CRM pour mon activité de freelance",client
+"Customer database with phone and email",client
+"fichier clientele d'un salon de beaute",client
+"Relancer les clients que je n'ai pas contactés depuis longtemps",client
+"Portefeuille clients d'un commercial",client
+"Carnet d'adresses de mes clients fidèles",client
+"Les films que j'ai vus et ceux qu'il me reste à voir",film
+"Programme du cinéma de quartier",film
+"My movie collection with director and rating",film
+"videotheque familiale",film
+"Classer mes séries préférées par genre",film
+"Site du ciné-club de la fac",film
+"Fiches de longs-métrages avec réalisateur et année de sortie",film
+"Mettre en ligne les recettes de ma grand-mère",recette
+"idees de plats a cuisiner avec la liste des ingredients",recette
+"A cooking site where I store my recipes",recette
+"Carnet de recettes de pâtisserie",recette
+"Recettes rapides pour étudiants pressés",recette
+"Partager ma cuisine marocaine : tajines, couscous et temps de préparation",recette
+"blog culinaire avec mes recettes",recette
+"Agenda des concerts de la salle municipale",evenement
+"Annoncer les prochaines conférences de notre association étudiante",evenement
+"Upcoming events calendar for our city",evenement
+"programmation d'un festival de jazz",evenement
+"Organiser un séminaire : date, lieu et nombre de places",evenement
+"Les spectacles de la saison au théâtre",evenement
+"Calendrier des événements du campus",evenement
+"Les patients doivent pouvoir prendre rendez-vous en ligne",reservation
+"Réserver un créneau chez le coiffeur",reservation
+"Table booking for a small restaurant",reservation
+"reservation de salles de reunion dans l'entreprise",reservation
+"Planning des rendez-vous du cabinet dentaire",reservation
+"Je veux que mes clients réservent une table depuis le site",reservation
+"Système de réservation de courts de tennis",reservation
+"Notre centre de formation veut publier son catalogue",cours
+"tutoriels de programmation classes par niveau",cours
+"Online courses with duration and level",cours
+"Formations continues proposées aux salariés",cours
+"Plateforme de e-learning pour apprendre l'anglais",cours
+"Liste des MOOC que je veux suivre",cours
+"Cours particuliers : matière, tarif horaire et professeur",cours
+"Éditer mes factures et savoir lesquelles sont payées",facture
+"devis et factures pour un artisan plombier",facture
+"Invoicing tool for a freelancer",facture
+"relance des factures impayees",facture
+"Facturation mensuelle de mes prestations",facture
+"Registre des factures émises cette année",facture
+"Suivre les devis en attente de signature",facture
+"Mon agence immobilière veut montrer ses annonces",bien
+"appartements a louer avec loyer et surface",bien
+"Property listings for a real estate agent",bien
+"Maisons et villas à vendre dans la région",bien
+"Gestion locative de mes logements",bien
+"portail d'annonces immobilieres",bien
+"Catalogue des biens d'un promoteur immobilier",bien
+"Le refuge cherche un site pour faire adopter ses chiens et ses chats",animal
+"Dossiers des animaux soignés à la clinique vétérinaire",animal
+"Pet shelter website with animals to adopt",animal
+"animalerie : fiches des animaux en vente",animal
+"Suivre les vaccins de mes animaux de compagnie",animal
+"Registre des chiens d'un élevage",animal
+"Adoption de chatons",animal
+"Savoir à qui on a prêté chaque ordinateur portable",materiel
+"inventaire des equipements du laboratoire",materiel
+"IT asset inventory for our office",materiel
+"Parc informatique du lycée : postes, écrans, imprimantes",materiel
+"Suivi du matériel de chantier en panne ou en réparation",materiel
+"Recensement des appareils de la salle de TP",materiel
+"gestion du materiel audiovisuel de l'association",materiel
+"Liste des adhérents de notre club de randonnée",adherent
+"cotisations des membres de l'association",adherent
+"Gym members and their subscriptions",adherent
+"Abonnés de ma salle de sport et date de fin d'abonnement",adherent
+"fichier des licencies du club de basket",adherent
+"Suivre qui a payé son adhésion cette année",adherent
+"Membres d'un club d'échecs",adherent
+"Présenter les chambres de notre maison d'hôtes",chambre
+"site d'un petit hotel familial",chambre
+"Hotel website showing rooms and prices per night",chambre
+"Gîte rural : hébergements et capacité",chambre
+"Chambres disponibles dans mon riad à Marrakech",chambre
+"Auberge de jeunesse : dortoirs et tarifs",chambre
+"gestion des chambres d'un hotel 3 etoiles",chambre
+"La carte de ma pizzeria en ligne",plat
+"commander des plats a emporter dans mon snack",plat
+"Restaurant menu with dishes and prices",plat
+"Site de mon restaurant avec les plats du jour",plat
+"Traiteur : menus et tarifs",plat
+"Je tiens une brasserie et je veux afficher ma carte",plat
+"Food truck : les burgers et les boissons qu'on propose",plat
+"Où passe mon argent chaque mois ?",depense
+"noter mes depenses par categorie",depense
+"Expense tracker for a student budget",depense
+"Suivi du budget du foyer",depense
+"Notes de frais des déplacements professionnels",depense
+"Tenir mes comptes personnels",depense
+"comptabilite simple de mes frais",depense
+"Fais-moi un petit jeu pour passer le temps",jeu
+"un quiz de culture générale pour mes amis",jeu
+"A browser game with a high score table",jeu
+"jeu de memoire avec des paires de cartes",jeu
+"Je veux coder un jeu d'arcade où on esquive des obstacles",jeu
+"Mini-jeux en ligne avec classement",jeu
+"créer un jeu de plateforme en 2D",jeu
+"Quel temps fera-t-il demain ? Une appli de prévisions météo",hors_perimetre
+"un assistant qui répond aux questions comme ChatGPT",hors_perimetre
+"Video streaming platform like Netflix",hors_perimetre
+"mon portfolio de photographe",hors_perimetre
+"Appli de visioconférence pour les cours à distance",hors_perimetre
+"Suivre le cours du bitcoin en temps réel",hors_perimetre
+"Écrire un système d'exploitation minimal",hors_perimetre
+"Site pour ranger mes plantes d'intérieur",sujet_libre
+"Gestion des ruches d'un apiculteur",sujet_libre
+"Catalogue de timbres de collection",sujet_libre
+"Suivi des vélos en libre-service",sujet_libre
+"Inventaire de mes bouteilles de vin",sujet_libre
+"gerer mes instruments de musique",sujet_libre
+"Liste des joueurs de mon équipe de foot",sujet_libre
+"Registre des arbres du parc municipal",sujet_libre
+"Application pour gérer des colis",sujet_libre
+"Suivi des médicaments d'une pharmacie",sujet_libre
+"Base de données des volcans",sujet_libre
+"Gestion des tournois d'échecs",sujet_libre
+"Catalogue de montres",sujet_libre
+"Annuaire des fournisseurs",sujet_libre
+"Suivi des capteurs d'une serre",sujet_libre
+"Gérer les bateaux d'un port de plaisance",sujet_libre

@@ -1,13 +1,28 @@
 """Petits modèles ML et NLP intégrés (pure Python, zéro dépendance externe)."""
 from __future__ import annotations
 
+import csv
+import hashlib
 import json
 import math
 import random
 import re
+import time
 import unicodedata
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+REQUESTS_FILE = DATA_DIR / "demandes.csv"            # entraînement du modèle NLP de l'Analyste
+REQUESTS_TEST_FILE = DATA_DIR / "demandes_test.csv"  # jeu de test rédigé à la main
+EVALUATION_FILE = DATA_DIR / "evaluation_nlp.json"
+FREE_SUBJECT = "sujet_libre"   # présent dans le seul jeu de test : sujets que le modèle ne doit pas reconnaître
+REQUEST_ALPHA = 1.0            # lissage de Laplace (la validation croisée ne départage pas 1 et 3)
+ICF_FLOOR = 0.1                # poids plancher d'un trait présent dans toutes les classes
+CHAR_WEIGHT = 0.5              # poids d'un n-gramme de caractères face à un mot entier (validation croisée)
+KEYWORD_MIN_DOCS = 3           # un mot discriminant apparaît dans au moins 3 demandes de sa classe…
+KEYWORD_MIN_SHARE = 0.6        # … qui représentent au moins 60 % de ses apparitions
 
 # ---------------------------------------------------------------------------
 # Petit modèle NLP : TF-IDF + Naive Bayes multinomial (unigrammes, bigrammes, n-grammes de caractères)
@@ -54,14 +69,32 @@ DOMAIN_SYNONYMS: dict[str, str] = {
 # Mots sans valeur métier : articles, prépositions et vocabulaire logiciel générique.
 GENERIC_WORDS: frozenset[str] = frozenset(
     "a au aux avec ce ces cette d dans de des du en et l la le les leur leurs ma mes mon nos notre ou par pour "
-    "sa ses son sur un une vos votre the of for and with "
+    "sa ses son sur un une vos votre the of for and with an to my "
+    "ami amis comme date jour lieu nom qui statut temps titre "
     "api app application base bord creer donnees faire gerer gestion gestionnaire interface liste logiciel "
     "management microservice outil plateforme programme service site suivi suivre systeme system tableau web".split()
 )
 
 
+def stem_of(word: str) -> str:
+    """Racine grossière : « animaux » -> « animal », « voitures » -> « voiture »."""
+    if len(word) > 4 and word.endswith("aux"):
+        return word[:-3] + "al"
+    return word[:-1] if len(word) > 3 and word[-1] in "sx" else word
+
+
+_GENERIC_STEMS = frozenset(GENERIC_WORDS | {stem_of(w) for w in GENERIC_WORDS})
+# Déterminants pluriels : le nom qui suit désigne la collection à gérer (« gestion des factures »).
+PLURAL_DETERMINERS = frozenset("des les mes nos ses vos leurs ces".split())
+# Mots qui annoncent explicitement des données à gérer.
+MANAGE_WORDS = frozenset(
+    "gestion gerer gere suivi suivre lister liste catalogue annuaire inventaire registre repertoire "
+    "enregistrer stocker crud collection administrer organiser carnet".split()
+)
+
+
 class SmallTextClassifier:
-    """Classificateur de texte léger TF-IDF + Naive Bayes multinomial."""
+    """Classificateur de texte léger : Naive Bayes multinomial sur des traits pondérés TF-IDF-ICF."""
 
     def __init__(self, alpha: float = 1.0):
         self.alpha = alpha
@@ -70,6 +103,7 @@ class SmallTextClassifier:
         self.class_log_prior: dict[str, float] = {}
         self.feature_log_prob: dict[str, dict[str, float]] = {}
         self.unk_log_prob: dict[str, float] = {}
+        self.keywords: dict[str, str] = {}
 
     @staticmethod
     def _normalize(text: str) -> str:
@@ -91,12 +125,11 @@ class SmallTextClassifier:
             feats[f"w:{w}"] += 1
         for i in range(len(words) - 1):
             feats[f"b:{words[i]}_{words[i + 1]}"] += 1
-        padded = f" {norm} "
-        for n in (3, 4):
-            for i in range(len(padded) - n + 1):
-                gram = padded[i:i + n]
-                if gram.strip():
-                    feats[f"c{n}:{gram}"] += 1
+        for w in words:  # n-grammes de caractères à l'intérieur de chaque mot (tolère fautes et pluriels)
+            padded = f" {w} "
+            for n in (3, 4):
+                for i in range(len(padded) - n + 1):
+                    feats[f"c{n}:{padded[i:i + n]}"] += 1
         return feats
 
     def fit(self, texts: list[str], labels: list[str]) -> SmallTextClassifier:
@@ -109,12 +142,23 @@ class SmallTextClassifier:
         for fc in doc_feats:
             for k in fc:
                 df[k] += 1
-        self.idf = {k: math.log((n_docs + 1.0) / (freq + 1.0)) + 1.0 for k, freq in df.items()}
-        vocab = list(self.idf.keys())
-        v_size = max(1, len(vocab))
-
         class_counts: Counter = Counter(labels)
         self.classes = sorted(class_counts.keys())
+        # Poids d'un trait = IDF (rareté dans les demandes) x ICF (rareté parmi les classes). Une tournure
+        # présente dans presque toutes les classes (« créer un site pour… ») ne pèse presque plus rien ;
+        # un mot propre à une classe (« voitures ») garde tout son poids. Les deux sont appris du corpus.
+        seen_in: dict[str, set[str]] = {}
+        for fc, lbl in zip(doc_feats, labels):
+            for k in fc:
+                seen_in.setdefault(k, set()).add(lbl)
+        n_classes = len(self.classes)
+        self.idf = {
+            k: (math.log((n_docs + 1.0) / (freq + 1.0)) + 1.0)
+               * (math.log((n_classes + 1.0) / (len(seen_in[k]) + 1.0)) + ICF_FLOOR)
+               * (CHAR_WEIGHT if k[0] == "c" else 1.0)
+            for k, freq in df.items()
+        }
+        v_size = max(1, len(self.idf))
         self.class_log_prior = {c: math.log(class_counts[c] / n_docs) for c in self.classes}
 
         class_weights: dict[str, Counter] = {c: Counter() for c in self.classes}
@@ -130,32 +174,67 @@ class SmallTextClassifier:
         for c in self.classes:
             denom = class_totals[c] + self.alpha * v_size
             self.unk_log_prob[c] = math.log(self.alpha / denom)
-            self.feature_log_prob[c] = {
-                k: math.log((class_weights[c][k] + self.alpha) / denom)
-                for k in vocab
-            }
+            # Stockage creux : un trait jamais vu dans la classe vaut exactement unk_log_prob (lissage seul).
+            self.feature_log_prob[c] = {k: math.log((w + self.alpha) / denom) for k, w in class_weights[c].items()}
+        self._learn_keywords(texts, labels)
         return self
 
-    def word_classes(self, word: str) -> set[str]:
-        """Classes dont le corpus d'entraînement contient ce mot (au singulier ou au pluriel)."""
-        variants = {f"w:{word}", f"w:{word}s", f"w:{word.rstrip('s')}"}
-        return {
-            c for c in self.classes
-            if any(self.feature_log_prob[c].get(v, self.unk_log_prob[c]) > self.unk_log_prob[c] for v in variants)
-        }
+    def _learn_keywords(self, texts: list[str], labels: list[str]) -> None:
+        """Mots discriminants appris du corpus : ceux qui apparaissent surtout dans une seule classe."""
+        per_word: dict[str, Counter] = {}
+        for text, label in zip(texts, labels):
+            for stem in {stem_of(w) for w in self._normalize(text).split()}:
+                per_word.setdefault(stem, Counter())[label] += 1
+        self.keywords = {}
+        for stem, counts in per_word.items():
+            if stem in _GENERIC_STEMS or len(stem) < 2 or stem.isdigit():
+                continue
+            label, docs = counts.most_common(1)[0]
+            if docs >= KEYWORD_MIN_DOCS and docs / sum(counts.values()) >= KEYWORD_MIN_SHARE:
+                self.keywords[stem] = label
 
-    def evidence(self, text: str, max_classes: int = 2) -> set[str]:
-        """Classes appuyées par un mot métier de la demande, présent dans au plus `max_classes` classes.
-
-        Naive Bayes choisit toujours une classe, même pour un sujet inconnu : ce contrôle évite
-        de ranger « Application météo » dans l'un des domaines connus.
-        """
-        found: set[str] = set()
+    def support(self, text: str) -> dict[str, list[str]]:
+        """Classes appuyées par un mot discriminant de la demande : {classe: [mots]}."""
+        found: dict[str, list[str]] = {}
         for word in self._normalize(text).split():
-            classes = set() if word in GENERIC_WORDS else self.word_classes(word)
-            if len(classes) <= max_classes:
-                found |= classes
+            label = self.keywords.get(stem_of(word))
+            if label and word not in found.setdefault(label, []):
+                found[label].append(word)
         return found
+
+    def decide(self, text: str) -> dict:
+        """Prédiction avec abstention et priorité à la collection nommée.
+
+        Naive Bayes choisit toujours une classe, même pour un sujet jamais vu. La décision n'est donc
+        retenue que parmi les classes dont un mot discriminant (appris du corpus) figure dans la demande ;
+        sinon « label » vaut None : le sujet est inconnu du modèle. Deux règles de lecture départagent
+        les demandes qui nomment plusieurs choses :
+        - la collection introduite par « des / les / mes » l'emporte sur le contexte
+          (« Suivi des factures d'un garage » : des factures, pas des voitures) ;
+        - une collection explicitement gérée mais inconnue reste un sujet libre
+          (« Gestion des patients d'un cabinet médical » : des patients, pas des rendez-vous).
+        """
+        probs = self.predict_proba(text)
+        top = max(probs, key=probs.get)
+        support = self.support(text)
+        words = self._normalize(text).split()
+        named = [(words[i - 1], words[i]) for i in range(1, len(words))
+                 if words[i - 1] in PLURAL_DETERMINERS and len(words[i]) >= 3 and words[i] not in GENERIC_WORDS]
+        named_classes = {self.keywords[stem_of(w)] for _, w in named if stem_of(w) in self.keywords}
+        managed_unknown = any(
+            words[i - 2] in MANAGE_WORDS and words[i - 1] in PLURAL_DETERMINERS and words[i] == named[0][1]
+            for i in range(2, len(words))) if named and not named_classes else False
+        if named_classes:
+            candidates = named_classes
+        elif managed_unknown:
+            candidates = set()
+        else:
+            candidates = set(support)
+        label = max(candidates, key=probs.get) if candidates else None
+        return {"label": label, "confidence": probs[label] if label else 0.0, "words": support.get(label, []),
+                "top": top, "top_confidence": probs[top], "support": support,
+                "rule": "collection nommée" if named_classes and len(support) > 1
+                        else "collection inconnue" if managed_unknown and support else None}
 
     def predict_proba(self, text: str) -> dict[str, float]:
         if not self.classes:
@@ -187,72 +266,136 @@ class SmallTextClassifier:
         return {"accuracy": round(correct / total, 4) if total else 0.0, "correct": correct, "total": total}
 
 
+def load_requests(path: Path | None = None) -> tuple[list[str], list[str]]:
+    """Lit un fichier de demandes étiquetées (colonnes « texte » et « classe »)."""
+    with (path or REQUESTS_FILE).open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    return [r["texte"] for r in rows], [r["classe"] for r in rows]
+
+
+def train_request_model(texts: list[str], labels: list[str]) -> SmallTextClassifier:
+    return SmallTextClassifier(alpha=REQUEST_ALPHA).fit(texts, labels)
+
+
+@lru_cache(maxsize=1)
 def build_domain_classifier() -> SmallTextClassifier:
-    """Construit et entraîne le classificateur NLP de domaines métier."""
-    samples: list[tuple[str, str]] = [
-        # etudiant
-        ("Créer une API de gestion des étudiants", "etudiant"),
-        ("Application pour suivre les notes et absences des élèves", "etudiant"),
-        ("Plateforme universitaire de scolarité et examens", "etudiant"),
-        ("Suivi académique des lycéens, bulletins et filières", "etudiant"),
-        ("API pour consulter le dossier étudiant et ses résultats", "etudiant"),
-        ("Prédire la réussite scolaire et la note finale d'un élève", "etudiant"),
-        ("Gestion des inscriptions à l'université et campus", "etudiant"),
-        ("Student performance tracker with grades and GPA", "etudiant"),
-        ("Système de gestion des cours et des apprenants", "etudiant"),
-        ("Base de données des étudiants d'une école d'ingénieurs", "etudiant"),
-        ("Enregistrer les absences et moyennes trimestrielles", "etudiant"),
-        # livre
-        ("Créer une API de gestion des livres", "livre"),
-        ("Catalogue de bibliothèque pour gérer des ouvrages", "livre"),
-        ("Application de médiathèque avec auteurs et ISBN", "livre"),
-        ("Suivi des lectures, romans et emprunts de bibliothèque", "livre"),
-        ("Base documentaire de livres anciens et éditeurs", "livre"),
-        ("Library books management API with author and year", "livre"),
-        ("Librairie en ligne : référencer les parutions et romans", "livre"),
-        ("Inventaire des ouvrages disponibles en salle de lecture", "livre"),
-        ("Gérer une collection personnelle de livres et bandes dessinées", "livre"),
-        ("Registre des publications littéraires et bibliographies", "livre"),
-        ("API pour cataloguer des livres par titre et auteur", "livre"),
-        # produit
-        ("Créer une API de gestion des produits", "produit"),
-        ("Boutique e-commerce pour vendre des articles", "produit"),
-        ("Gestion d'inventaire, stock et prix du catalogue", "produit"),
-        ("Suivi des marchandises et fournisseurs en entrepôt", "produit"),
-        ("Catalogue commercial avec tarifs en centimes et références", "produit"),
-        ("Store inventory and product pricing microservice", "produit"),
-        ("Plateforme de vente en ligne pour articles et promotions", "produit"),
-        ("Gérer le réapprovisionnement et les stocks d'un magasin", "produit"),
-        ("API e-commerce des articles en rayon et fiches produit", "produit"),
-        ("Suivi des commandes fournisseurs et prix unitaires", "produit"),
-        ("Inventaire des produits vendus en boutique", "produit"),
-        # tache
-        ("Créer une API de gestion des tâches", "tache"),
-        ("Application todo list et suivi de projet kanban", "tache"),
-        ("Gestionnaire de tickets, priorités et deadlines", "tache"),
-        ("Suivi d'avancement des sprints et backlog d'équipe", "tache"),
-        ("Planificateur de tâches quotidiennes et échéances", "tache"),
-        ("Task manager API with priorities and status", "tache"),
-        ("Outil de suivi des incidents et tickets de support", "tache"),
-        ("Tableau de bord des actions à réaliser et jalons", "tache"),
-        ("Organiser les tâches d'un projet agile par statut", "tache"),
-        ("Liste des choses à faire avec date limite", "tache"),
-        ("Suivi des livrables et tickets techniques", "tache"),
-        # employe
-        ("Créer une API de gestion des employés", "employe"),
-        ("Annuaire du personnel et gestion des ressources humaines", "employe"),
-        ("Suivi des salariés, postes et départements RH", "employe"),
-        ("Plateforme RH pour gérer l'équipe et les salaires", "employe"),
-        ("Registre des collaborateurs et contrats de travail", "employe"),
-        ("Staff directory and employee HR management API", "employe"),
-        ("Gérer les effectifs de l'entreprise et les services", "employe"),
-        ("Fiche salarié : poste, salaire et département", "employe"),
-        ("Administration du personnel et organigramme interne", "employe"),
-        ("Base des employés et managers d'une société", "employe"),
-        ("Suivi des embauches et collaborateurs par équipe", "employe"),
-    ]
-    texts, labels = zip(*samples)
-    return SmallTextClassifier(alpha=0.8).fit(list(texts), list(labels))
+    """Modèle NLP de l'Analyste, entraîné sur data/demandes.csv (une fois par processus)."""
+    started = time.perf_counter()
+    model = train_request_model(*load_requests())
+    model.training = {"file": "data/" + REQUESTS_FILE.name, "requests": sum(1 for _ in load_requests()[0]),
+                      "classes": len(model.classes), "keywords": len(model.keywords),
+                      "seconds": round(time.perf_counter() - started, 2)}
+    return model
+
+
+def _stratified_folds(labels: list[str], folds: int, seed: int) -> list[list[int]]:
+    """Répartit les indices en `folds` paquets qui respectent la proportion de chaque classe."""
+    by_class: dict[str, list[int]] = {}
+    for index, label in enumerate(labels):
+        by_class.setdefault(label, []).append(index)
+    rng = random.Random(seed)
+    parts: list[list[int]] = [[] for _ in range(folds)]
+    for label in sorted(by_class):
+        indices = by_class[label]
+        rng.shuffle(indices)
+        for position, index in enumerate(indices):
+            parts[position % folds].append(index)
+    return parts
+
+
+def _dataset_signature() -> str:
+    """Empreinte des deux fichiers de demandes (indépendante des fins de ligne)."""
+    digest = hashlib.sha256()
+    for path in (REQUESTS_FILE, REQUESTS_TEST_FILE):
+        for text, label in zip(*load_requests(path)):
+            digest.update(f"{text}\t{label}\n".encode("utf-8"))
+    return digest.hexdigest()[:16]
+
+
+def evaluate_request_model(folds: int = 5, seed: int = 42) -> dict:
+    """Évalue le modèle NLP de l'Analyste.
+
+    - validation croisée stratifiée sur data/demandes.csv (le premier pli sert aussi de hold-out 80/20) ;
+    - jeu de test data/demandes_test.csv, rédigé à la main et jamais vu à l'entraînement : exactitude du
+      modèle seul, puis de la décision complète (avec abstention pour les sujets libres).
+    """
+    texts, labels = load_requests()
+    parts = _stratified_folds(labels, folds, seed)
+    scores: list[float] = []
+    for held in parts:
+        held_set = set(held)
+        train = [i for i in range(len(texts)) if i not in held_set]
+        model = train_request_model([texts[i] for i in train], [labels[i] for i in train])
+        scores.append(model.evaluate([texts[i] for i in held], [labels[i] for i in held])["accuracy"])
+    mean = sum(scores) / len(scores)
+    std = math.sqrt(sum((s - mean) ** 2 for s in scores) / len(scores))
+
+    model = build_domain_classifier()
+    test_texts, test_labels = load_requests(REQUESTS_TEST_FILE)
+    known = [(t, y) for t, y in zip(test_texts, test_labels) if y != FREE_SUBJECT]
+    raw = model.evaluate([t for t, _ in known], [y for _, y in known])
+
+    names = model.classes + [FREE_SUBJECT]
+    matrix = {expected: {predicted: 0 for predicted in names} for expected in names}
+    errors: list[dict] = []
+    for text, expected in zip(test_texts, test_labels):
+        decision = model.decide(text)
+        predicted = decision["label"] or FREE_SUBJECT
+        matrix[expected][predicted] += 1
+        if predicted != expected:
+            errors.append({"text": text, "expected": expected, "predicted": predicted})
+    correct = sum(matrix[name][name] for name in names)
+    per_class = {}
+    for name in names:
+        total = sum(matrix[name].values())
+        claimed = sum(matrix[other][name] for other in names)
+        per_class[name] = {"total": total, "correct": matrix[name][name],
+                           "recall": round(matrix[name][name] / total, 3) if total else None,
+                           "precision": round(matrix[name][name] / claimed, 3) if claimed else None}
+    per_source = Counter()
+    with REQUESTS_FILE.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            per_source[row.get("source") or "manuel"] += 1
+    return {
+        "signature": _dataset_signature(),
+        "algorithm": "Naive Bayes multinomial, traits pondérés TF-IDF-ICF (mots, bigrammes, n-grammes de caractères)",
+        "train": {"file": "data/" + REQUESTS_FILE.name, "requests": len(texts), "classes": len(model.classes),
+                  "per_class": dict(sorted(Counter(labels).items())), "handwritten": per_source["manuel"],
+                  "generated": per_source["genere"], "keywords": len(model.keywords)},
+        "holdout": {"train": len(texts) - len(parts[0]), "test": len(parts[0]), "accuracy": scores[0]},
+        "cv": {"folds": folds, "accuracy": round(mean, 4), "std": round(std, 4), "scores": scores},
+        "test": {"file": "data/" + REQUESTS_TEST_FILE.name, "requests": len(test_texts), "known": raw["total"],
+                 "free": len(test_texts) - raw["total"], "model_accuracy": raw["accuracy"], "model_correct": raw["correct"],
+                 "decision_accuracy": round(correct / len(test_texts), 4), "decision_correct": correct,
+                 "classes": names, "matrix": [[matrix[a][b] for b in names] for a in names],
+                 "per_class": per_class, "errors": errors},
+    }
+
+
+def save_request_evaluation(evaluation: dict | None = None) -> dict:
+    evaluation = evaluation or evaluate_request_model()
+    EVALUATION_FILE.write_text(json.dumps(evaluation, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return evaluation
+
+
+def request_evaluation() -> dict | None:
+    """Évaluation enregistrée par « main.py --evaluation-nlp », si elle correspond encore aux données."""
+    try:
+        evaluation = json.loads(EVALUATION_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return evaluation if evaluation.get("signature") == _dataset_signature() else None
+
+
+def evaluation_summary() -> dict | None:
+    """Chiffres clés de l'évaluation enregistrée (None si elle est absente ou périmée)."""
+    evaluation = request_evaluation()
+    if not evaluation:
+        return None
+    test = evaluation["test"]
+    return {"cv_accuracy": evaluation["cv"]["accuracy"], "cv_folds": evaluation["cv"]["folds"],
+            "test_requests": test["requests"], "test_known": test["known"], "model_accuracy": test["model_accuracy"],
+            "decision_accuracy": test["decision_accuracy"]}
 
 
 def build_feedback_classifier() -> SmallTextClassifier:

@@ -23,6 +23,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from multiagent import knowledge, models
+from multiagent import report as nlp_report
 from multiagent.agents import slug
 
 ROOT = Path(__file__).resolve().parent
@@ -64,6 +66,7 @@ def project_summary(name: str, port: int | None = None) -> dict | None:
     sec = art.get("security_report") or {}
     ml = art.get("ml_model")
     metrics = ml.get("metrics") if isinstance(ml, dict) else None
+    scope = art.get("scope") or {}
     # Comme l'orchestrateur : un groupe parallèle en échec ne compte que pour un retour en arrière.
     reworks = {("groupe", s.get("parallel_group")) if s.get("parallel") else ("étape", s.get("step"))
                for s in timeline if not s.get("ok")}
@@ -73,6 +76,11 @@ def project_summary(name: str, port: int | None = None) -> dict | None:
         "entity": req.get("entity"),
         "resource": req.get("resource"),
         "method": (req.get("nlp") or {}).get("method"),
+        "nlp": {key: (req.get("nlp") or {}).get(key) for key in ("predicted_domain", "confidence", "words", "rule")},
+        "understanding": req.get("understanding"),
+        # Demande hors périmètre : aucun livrable, seulement l'explication et des exemples.
+        "stopped": {"reasons": scope.get("reasons") or [], "suggestions": scope.get("suggestions") or []}
+        if scope.get("in_scope") is False else None,
         "endpoints": len((art.get("architecture") or {}).get("endpoints") or []),
         "score": quality.get("score"),
         "criteria": quality.get("criteria") or {},
@@ -160,7 +168,7 @@ class Studio:
 
     def projects(self) -> dict:
         names = [p.name for p in OUTPUT.iterdir() if p.is_dir() and SLUG.fullmatch(p.name)] if OUTPUT.is_dir() else []
-        items = [s for name in names if (s := self.summary(name))]
+        items = [s for name in names if (s := self.summary(name)) and not s["stopped"]]
         items.sort(key=lambda s: s["modified"], reverse=True)
         with self.lock:
             running = self.current.id if self.current and self.current.status == "running" else None
@@ -269,6 +277,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, {"error": "web/index.html introuvable"})
         if parts == ["api", "projects"]:
             return self._send(200, self.studio.projects())
+        if parts == ["api", "capabilities"]:
+            return self._send(200, knowledge.capabilities())
+        if parts == ["nlp"]:  # évaluation du modèle NLP de l'Analyste (matrice de confusion)
+            page = nlp_report.nlp_page(models.request_evaluation())
+            return self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         if len(parts) == 3 and parts[:2] == ["api", "jobs"] and NUMBER.fullmatch(parts[2]):
             since = parse_qs(url.query).get("since", ["0"])[0]
             state = self.studio.job_state(int(parts[2]), int(since) if NUMBER.fullmatch(since) else 0)
